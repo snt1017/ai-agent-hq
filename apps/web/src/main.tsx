@@ -13,7 +13,6 @@ import {
   ArrowUpRight,
   Blocks,
   CircleDot,
-  Command,
   Layers3,
   LayoutDashboard,
   LogOut,
@@ -417,8 +416,8 @@ function Workspace({
     </section>
   );
   return (
-    <div className={tab === "office" ? "shell office-shell" : "shell"}>
-      <aside>
+    <div className="shell">
+      <header className="workspace-bar">
         <Mark settings={settings} />
         <nav aria-label={t("workspace")}>
           {(Object.keys(nav) as Tab[]).map((k) => {
@@ -449,26 +448,15 @@ function Workspace({
             <LogOut size={16} />
           </button>
         </div>
-      </aside>
-      <main className="content">
-        <header>
-          <span>
-            <Command size={15} /> {settings.brand} <b>/</b> {t(tab)}
-          </span>
-          <small>
-            <Radio size={14} />
-            {t(online ? "live" : "reconnecting")}
-          </small>
-        </header>
+      </header>
+      <main className={tab === "office" ? "content office-page" : "content"}>
         <section className="body">
           <div className="heading">
             <h1>{tab === "office" ? settings.officeTitle : t(tab)}</h1>
-            {tab === "office" && (
-              <span className="office-live">
-                <Radio size={13} />
-                {t(online ? "live" : "reconnecting")}
-              </span>
-            )}
+            <span className="workspace-live">
+              <Radio size={13} />
+              {t(online ? "live" : "reconnecting")}
+            </span>
             {tab === "office" && (
               <button
                 className="outline customize-trigger"

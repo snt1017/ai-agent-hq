@@ -1,74 +1,19 @@
-.office-shell {
-  display: flex;
-  flex-direction: column;
-  background: #f8f5ec;
-}
-.office-shell > aside {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 26px;
-  padding: 13px clamp(16px, 4vw, 62px);
-  background: #faf8ef;
-  color: #234b3c;
-  border-bottom: 1px solid #d9d9c9;
-}
-.office-shell > aside nav {
-  display: flex;
-  gap: 3px;
-  margin: 0 auto;
-}
-.office-shell > aside nav button {
-  color: #526756;
-  padding: 8px 11px;
-}
-.office-shell > aside nav button:hover,
-.office-shell > aside nav button[aria-current] {
-  background: #e5ecda;
-  color: #264e3b;
-}
-.office-shell .identity {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.office-shell .identity small {
-  color: #6b796a;
-}
-.office-shell .badge {
-  background: #e1e7d7;
-}
-.office-shell .content {
-  min-width: 0;
-  flex: 1;
-}
-.office-shell .body {
+.office-page .body {
   padding: 0;
   max-width: none;
 }
-.office-shell .content > header {
-  display: none;
-}
-.office-shell .heading {
+.office-page .heading {
   padding: 21px clamp(18px, 4vw, 60px) 12px;
   align-items: center;
 }
-.office-shell .heading h1 {
+.office-page .heading h1 {
   font-size: clamp(34px, 4vw, 55px);
   line-height: 1.1;
 }
-.office-shell .heading .primary {
+.office-page .heading .primary {
   background: #315b45;
 }
-.office-live {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  color: #526a58;
-  margin-right: auto;
-}
-.office-shell .heading {
+.office-page .heading {
   gap: 20px;
 }
 .office-map {
@@ -303,18 +248,6 @@
   justify-self: center;
 }
 @media (max-width: 900px) {
-  .office-shell > aside {
-    gap: 9px;
-    padding: 10px 13px;
-  }
-  .office-shell > aside nav button {
-    padding: 7px;
-    font-size: 12px;
-  }
-  .office-shell .identity > span,
-  .office-shell .identity .badge {
-    display: none;
-  }
   .office-hint {
     left: 12px;
     bottom: auto;
@@ -325,30 +258,14 @@
   }
 }
 @media (max-width: 640px) {
-  .office-shell > aside {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  .office-shell > aside nav {
-    order: 3;
-    width: 100%;
-    margin: 0;
-    overflow-x: auto;
-  }
-  .office-shell .identity {
-    display: flex;
-  }
-  .office-shell .heading {
+  .office-page .heading {
     padding: 14px 15px 10px;
     gap: 10px;
   }
-  .office-shell .heading h1 {
+  .office-page .heading h1 {
     font-size: 34px;
   }
-  .office-live {
-    font-size: 10px;
-  }
-  .office-shell .primary {
+  .office-page .primary {
     padding: 8px 10px;
   }
   .office-map {
@@ -465,23 +382,23 @@
 .capacity-note {
   font-weight: 400;
 }
-.office-shell .heading {
+.office-page .heading {
   flex-wrap: wrap;
 }
 @media (max-width: 640px) {
-  .office-shell .heading {
+  .office-page .heading {
     gap: 6px 10px;
   }
-  .office-shell .heading h1 {
+  .office-page .heading h1 {
     flex: 1 1 auto;
   }
-  .office-shell .office-live {
+  .office-page .workspace-live {
     margin: 0;
   }
-  .office-shell .heading .customize-trigger {
+  .office-page .heading .customize-trigger {
     margin-left: auto;
   }
-  .office-shell .heading .outline {
+  .office-page .heading .outline {
     padding: 8px;
     font-size: 12px;
   }

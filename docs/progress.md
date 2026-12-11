@@ -38,3 +38,5 @@ Validated locally on December 11, 2026 with the same container check used by Git
 The office browser test selects a 3D character, sends a message, reloads its history, opens a second floor, selects an agent in the mobile roster and exercises the static overview with WebGL disabled. The README screenshot shows four test agents.
 
 The customization check saves a logo and palette from a mobile viewport, fills a floor with twenty agents and opens the twenty-first agent on the next floor. Restart and backup-restore tests recover the saved workspace name and desk capacity.
+
+The browser suite checks the position of the workspace navigation and the active section across all five views at desktop and mobile widths.

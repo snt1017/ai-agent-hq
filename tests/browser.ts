@@ -23,6 +23,30 @@ try {
   await expect(
     page.getByRole("button", { name: "Atlas · Paused" }),
   ).toBeVisible();
+  const nav = page.getByRole("navigation");
+  const banner = page.getByRole("banner");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const expectedBar = await banner.boundingBox();
+    assert.ok(expectedBar);
+    for (const name of [
+      "Operations desk",
+      "Agents",
+      "Connections",
+      "Activity",
+      "The office",
+    ]) {
+      const link = nav.getByRole("button", { name, exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(
+        page.getByRole("heading", { name, exact: true }).first(),
+      ).toBeVisible();
+      assert.deepEqual(await banner.boundingBox(), expectedBar);
+      const main = await page.getByRole("main").boundingBox();
+      assert.ok(main && main.y >= expectedBar.y + expectedBar.height - 1);
+    }
+  }
   await page.getByRole("button", { name: "Connections", exact: true }).click();
   await page
     .getByRole("button", { name: "New connection", exact: true })

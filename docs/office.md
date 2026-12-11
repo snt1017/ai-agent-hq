@@ -1,6 +1,6 @@
 # The 3D office
 
-The workspace opens on an isometric office. Drag the room to orbit, scroll or pinch to zoom, or use the camera buttons. Reset view returns to the original angle. Select a character or focus its nameplate and press Enter to open its conversation. On small screens the team list below the room provides the same action.
+The workspace opens on an isometric office. The top navigation stays in place across the office, operations desk, agents, connections and activity. On narrow screens, swipe along the navigation row to reach the remaining sections. Drag the room to orbit, scroll or pinch to zoom, or use the camera buttons. Reset view returns to the original angle. Select a character or focus its nameplate and press Enter to open its conversation. On small screens the team list below the room provides the same action.
 
 ## Customize the office
 

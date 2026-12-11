@@ -1,5 +1,6 @@
 @import "tailwindcss";
 :root {
+  scrollbar-gutter: stable;
   font:
     15px/1.5 Inter,
     system-ui,
@@ -66,9 +67,8 @@ button,
 .actions,
 .heading,
 .panelhead,
-header,
-header span,
-header small,
+.workspace-bar,
+.workspace-live,
 .brand,
 .identity,
 .status {
@@ -78,15 +78,26 @@ header small,
 }
 .shell {
   min-height: 100vh;
-  display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
-}
-aside {
   display: flex;
   flex-direction: column;
-  background: #123e34;
-  color: #f5f8e9;
-  padding: 30px 16px;
+  background: #f8f5ec;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-bar {
+  gap: 26px;
+  padding: 13px clamp(16px, 4vw, 62px);
+  background: #faf8ef;
+  color: #234b3c;
+  border-bottom: 1px solid #d9d9c9;
+}
+.workspace-live {
+  font-size: 12px;
+  color: #526a58;
+  margin-right: auto;
+  gap: 7px;
 }
 .mark {
   display: grid;
@@ -112,54 +123,36 @@ aside {
   letter-spacing: 0.14em;
 }
 .identity {
-  margin-top: auto;
-  border-top: 1px solid #44665b;
-  padding-top: 18px;
   font-size: 13px;
 }
 .identity small {
-  color: #bfd0bf;
-}
-.identity button {
-  margin-left: auto;
+  color: #6b796a;
 }
 .badge {
-  background: #426859;
+  background: #e1e7d7;
   border-radius: 50%;
   padding: 8px;
-}
-.identity .badge {
   font-size: 11px;
 }
-nav {
-  margin-top: 46px;
-  display: grid;
-  gap: 7px;
+.workspace-bar nav {
+  display: flex;
+  gap: 3px;
+  margin: 0 auto;
+  min-width: 0;
+  overflow-x: auto;
 }
-nav button {
-  padding: 12px;
+.workspace-bar nav button {
+  flex-shrink: 0;
+  white-space: nowrap;
   border-radius: 8px;
   font-size: 14px;
-  text-align: left;
-  color: #d8e4d9;
+  color: #526756;
+  padding: 8px 11px;
 }
-nav button[aria-current],
-nav button:hover {
-  background: #305b4e;
-  color: white;
-}
-header {
-  height: 65px;
-  border-bottom: 1px solid #d8ded4;
-  padding: 0 clamp(18px, 4vw, 60px);
-  justify-content: space-between;
-  font-size: 13px;
-}
-header b {
-  color: #aeb6ac;
-}
-header small {
-  color: #346650;
+.workspace-bar nav button:hover,
+.workspace-bar nav button[aria-current] {
+  background: #e5ecda;
+  color: #264e3b;
 }
 .body {
   padding: 36px clamp(18px, 4vw, 60px);
@@ -455,11 +448,17 @@ form label {
   gap: 12px;
 }
 @media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 170px minmax(0, 1fr);
+  .workspace-bar {
+    gap: 9px;
+    padding: 10px 13px;
   }
-  aside {
-    padding: 18px 9px;
+  .workspace-bar nav button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .identity > span,
+  .identity .badge {
+    display: none;
   }
   .brand strong {
     font-size: 18px;
@@ -479,30 +478,27 @@ form label {
     font-size: 33px;
   }
 }
-@media (max-width: 620px) {
-  .shell {
-    display: block;
+@media (max-width: 640px) {
+  .workspace-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
-  aside {
-    padding: 10px 15px;
+  .workspace-bar nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
   }
-  .identity {
-    display: none;
-  }
-  nav {
-    display: flex;
-    margin: 9px 0 0;
-    gap: 3px;
-    overflow: auto;
-  }
-  nav button {
-    font-size: 12px;
-    padding: 7px;
-    white-space: nowrap;
-  }
-  nav svg {
+  .workspace-bar nav svg {
     width: 15px;
   }
+  .workspace-live {
+    font-size: 10px;
+  }
+  .heading {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 620px) {
   .metrics span {
     font-size: 11px;
   }
@@ -511,9 +507,6 @@ form label {
   }
   .metrics {
     margin: 16px 0;
-  }
-  header {
-    height: 42px;
   }
   .panelhead {
     padding: 13px;
@@ -628,22 +621,17 @@ form label {
 :root[data-custom-palette="true"] .accesscard {
   color: #223931;
 }
-:root[data-custom-palette="true"] .office-shell .heading .primary,
-:root[data-custom-palette="true"] .primary,
-:root[data-custom-palette="true"] .shell:not(.office-shell) > aside {
+:root[data-custom-palette="true"] .office-page .heading .primary,
+:root[data-custom-palette="true"] .primary {
   background: var(--hq-accent);
   color: var(--hq-contrast);
 }
 :root[data-custom-palette="true"] .mark:not(:has(img)),
-:root[data-custom-palette="true"]
-  .office-shell
-  > aside
-  nav
-  button[aria-current] {
+:root[data-custom-palette="true"] .workspace-bar nav button[aria-current] {
   background: color-mix(in srgb, var(--hq-accent) 17%, white);
   color: color-mix(in srgb, var(--hq-accent) 58%, black);
 }
-:root[data-custom-palette="true"] .office-shell > aside {
+:root[data-custom-palette="true"] .workspace-bar {
   background: color-mix(in srgb, var(--hq-background) 65%, white);
   color: #203c2c;
 }
@@ -658,21 +646,10 @@ form label {
   background: #fffef8;
 }
 
-:root[data-custom-palette="true"] .office-live,
+:root[data-custom-palette="true"] .workspace-live,
 :root[data-custom-palette="true"] .access-world h1 {
   color: var(--hq-page-ink);
 }
-:root[data-custom-palette="true"] .shell:not(.office-shell) > aside nav button,
-:root[data-custom-palette="true"] .shell:not(.office-shell) > aside small {
-  color: var(--hq-contrast);
-}
-:root[data-custom-palette="true"]
-  .shell:not(.office-shell)
-  > aside
-  nav
-  button:is(:hover, [aria-current]) {
-  background: color-mix(in srgb, var(--hq-accent) 85%, var(--hq-contrast));
-}
-.office-shell .brand {
+.workspace-bar .brand {
   max-width: min(240px, 65vw);
 }
