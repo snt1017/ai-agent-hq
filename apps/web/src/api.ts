@@ -8,6 +8,13 @@ export type Agent = {
   model: string;
   connectionId: string | null;
   active: boolean;
+  officeState:
+    | "available"
+    | "running"
+    | "queued"
+    | "failed"
+    | "blocked"
+    | "paused";
 };
 export type Connection = {
   id: string;
@@ -35,7 +42,7 @@ export type Task = {
     provider: string;
   };
 };
-export type Tab = "desk" | "agents" | "connections" | "activity";
+export type Tab = "office" | "desk" | "agents" | "connections" | "activity";
 export async function api<T>(
   path: string,
   method = "GET",

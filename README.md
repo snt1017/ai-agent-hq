@@ -1,6 +1,8 @@
 # AI Headquarters
 
-AI Headquarters is a personal, self-hosted workspace for running AI agents. Configure a model connection, give an agent its instructions, and watch its response stream into a durable task history. Each agent can use a different provider. Atlas is the initial director's assistant.
+AI Headquarters is a personal, self-hosted workspace for running AI agents. Open the interactive 3D office and select an agent at its desk to start a conversation. Configure a model connection, give an agent its instructions, and watch its response stream into a durable task history. Each agent can use a different provider. Atlas is the initial director's assistant.
+
+![Interactive office with four example agents at their desks](docs/images/office.webp)
 
 ## Quick start
 
@@ -16,7 +18,7 @@ Open [the workspace](http://127.0.0.1:4310). On first launch enter the `SETUP_TO
 
 1. Open **Connections → New connection** and select a provider. The connector supplies the form.
 2. Open **Agents → New agent**. Choose the connection, enter the exact model or deployment identifier, and write the agent's instructions. You can also configure Atlas.
-3. Select the agent on the **Operations desk** and send a message. The agent's first successful response verifies that connection and model. Open **Activity** to inspect recent tasks.
+3. In **The office**, click the agent or its nameplate and send a message. The agent's first successful response verifies that connection and model. Open **Activity** to inspect recent tasks.
 4. Run `./scripts/stop` to stop the workspace. Start it again with `./scripts/start`. Both commands retain the named data volumes.
 
 ### First conversation with Ollama
@@ -41,6 +43,7 @@ This builds an isolated Compose project, checks code and docs, runs provider con
 
 - [Contributor setup and focused checks](CONTRIBUTING.md)
 - [Instructions for coding agents](AGENTS.md)
+- [Using and extending the 3D office](docs/office.md)
 - [Architecture and execution lifecycle](docs/architecture.md)
 - [Add a provider](docs/adding-a-provider.md) · [Add a language](docs/adding-a-language.md)
 - [Operations, backups and external services](docs/operations.md)

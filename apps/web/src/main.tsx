@@ -7,6 +7,8 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Building2,
+  X,
   Activity,
   ArrowUpRight,
   Blocks,
@@ -35,6 +37,9 @@ import {
 import { Editor } from "./editor";
 import { t } from "./i18n";
 import "./style.css";
+const Office = React.lazy(() =>
+  import("./office/office").then((module) => ({ default: module.Office })),
+);
 function Mark() {
   return (
     <div className="brand">
@@ -97,7 +102,15 @@ function App() {
     }
   }
   return (
-    <main className="access">
+    <main className="access office-access">
+      <div className="access-world">
+        <h1>{t("office")}</h1>
+        {auth && (
+          <React.Suspense fallback={null}>
+            <Office preview agents={[]} />
+          </React.Suspense>
+        )}
+      </div>
       <section className="accesscard">
         <Mark />
         <div className="rule" />
@@ -133,7 +146,7 @@ function App() {
   );
 }
 function Workspace({ logout }: { logout: () => void }) {
-  const [tab, setTab] = useState<Tab>("desk"),
+  const [tab, setTab] = useState<Tab>("office"),
     [agents, setAgents] = useState<Agent[]>([]),
     [links, setLinks] = useState<Connection[]>([]),
     [providers, setProviders] = useState<Provider[]>([]),
@@ -146,6 +159,16 @@ function Workspace({ logout }: { logout: () => void }) {
     [log, setLog] = useState<Task[]>([]),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
+  const closeInspector = () => setInspecting(false);
+  useEffect(() => {
+    if (!inspecting) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") setInspecting(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [inspecting]);
   const submission = useRef<{
     agentId: string;
     prompt: string;
@@ -224,6 +247,7 @@ function Workspace({ logout }: { logout: () => void }) {
   const agent = agents.find((a) => a.id === selected);
   const active = log.find((r) => ["running", "queued"].includes(r.run.state));
   const nav = {
+    office: Building2,
     desk: LayoutDashboard,
     agents: Users,
     connections: Network,
@@ -293,8 +317,81 @@ function Workspace({ logout }: { logout: () => void }) {
       </div>
     );
   }
+  const chatPanel = (
+    <section className="panel chat">
+      {agent ? (
+        <>
+          <div className="panelhead">
+            <div>
+              <small>{t("conversation")}</small>
+              <h2>{agent.name}</h2>
+            </div>
+            <button className="outline" onClick={() => edit(agent)}>
+              <Settings2 size={15} />
+              {t("configure")}
+            </button>
+          </div>
+          <div className="messages">
+            {!log.length ? (
+              <div className="empty">
+                <MessageSquare />
+                <h3>{t("noTurns")}</h3>
+                <p>{t(agent.connectionId ? "noTurnsBody" : "unconfigured")}</p>
+              </div>
+            ) : (
+              [...log].reverse().map((task) => (
+                <article key={task.id}>
+                  <small>{t("you")}</small>
+                  <p>{task.prompt}</p>
+                  <small>
+                    {agent.name} · {t(task.run.state)}
+                  </small>
+                  <p>{task.run.answer || t(task.run.error ?? "noResult")}</p>
+                </article>
+              ))
+            )}
+          </div>
+          <form className="composer" onSubmit={send}>
+            <textarea
+              aria-label={t("message")}
+              placeholder={t("placeholder")}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={!agent.active}
+            />
+            <div>
+              <small>{agent.model || t("unset")}</small>
+              {active ? (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() =>
+                    void save("tasks/" + active.id + "/cancel", "POST").catch(
+                      (e) => setErr(errorMessage(e)),
+                    )
+                  }
+                >
+                  {t("cancelRun")}
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={!agent.active || busy || !message.trim()}
+                >
+                  <Send size={14} />
+                  {t("send")}
+                </button>
+              )}
+            </div>
+          </form>
+        </>
+      ) : (
+        <div className="empty">{t("agentEmpty")}</div>
+      )}
+    </section>
+  );
   return (
-    <div className="shell">
+    <div className={tab === "office" ? "shell office-shell" : "shell"}>
       <aside>
         <Mark />
         <nav aria-label={t("workspace")}>
@@ -307,6 +404,7 @@ function Workspace({ logout }: { logout: () => void }) {
                 onClick={() => {
                   setErr("");
                   setTab(k);
+                  setInspecting(false);
                 }}
               >
                 <Icon size={18} />
@@ -339,6 +437,12 @@ function Workspace({ logout }: { logout: () => void }) {
         <section className="body">
           <div className="heading">
             <h1>{t(tab)}</h1>
+            {tab === "office" && (
+              <span className="office-live">
+                <Radio size={13} />
+                {t(online ? "live" : "reconnecting")}
+              </span>
+            )}
             {tab !== "activity" && (
               <button
                 className="primary"
@@ -358,6 +462,43 @@ function Workspace({ logout }: { logout: () => void }) {
             <p className="error" role="alert">
               {err}
             </p>
+          )}
+          {tab === "office" && (
+            <div className="office-stage">
+              <React.Suspense
+                fallback={<div className="office-map" aria-busy="true" />}
+              >
+                <Office
+                  agents={agents}
+                  onSelect={(a) => {
+                    if (selected !== a.id) {
+                      setLog([]);
+                      setMessage("");
+                    }
+                    setSelected(a.id);
+                    setInspecting(true);
+                  }}
+                />
+              </React.Suspense>
+              {inspecting && agent && (
+                <section
+                  className="office-inspector"
+                  aria-label={t("currentAgent")}
+                >
+                  <div className="inspector-cap">
+                    <Status state={agent.officeState} />
+                    <button
+                      autoFocus
+                      aria-label={t("close")}
+                      onClick={closeInspector}
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                  {chatPanel}
+                </section>
+              )}
+            </div>
           )}
           {tab === "desk" && (
             <>
@@ -387,89 +528,7 @@ function Workspace({ logout }: { logout: () => void }) {
                   </div>
                   {roster()}
                 </section>
-                <section className="panel chat">
-                  {agent ? (
-                    <>
-                      <div className="panelhead">
-                        <div>
-                          <small>{t("conversation")}</small>
-                          <h2>{agent.name}</h2>
-                        </div>
-                        <button className="outline" onClick={() => edit(agent)}>
-                          <Settings2 size={15} />
-                          {t("configure")}
-                        </button>
-                      </div>
-                      <div className="messages">
-                        {!log.length ? (
-                          <div className="empty">
-                            <MessageSquare />
-                            <h3>{t("noTurns")}</h3>
-                            <p>
-                              {t(
-                                agent.connectionId
-                                  ? "noTurnsBody"
-                                  : "unconfigured",
-                              )}
-                            </p>
-                          </div>
-                        ) : (
-                          [...log].reverse().map((task) => (
-                            <article key={task.id}>
-                              <small>{t("you")}</small>
-                              <p>{task.prompt}</p>
-                              <small>
-                                {agent.name} · {t(task.run.state)}
-                              </small>
-                              <p>
-                                {task.run.answer ||
-                                  t(task.run.error ?? "noResult")}
-                              </p>
-                            </article>
-                          ))
-                        )}
-                      </div>
-                      <form className="composer" onSubmit={send}>
-                        <textarea
-                          aria-label={t("message")}
-                          placeholder={t("placeholder")}
-                          value={message}
-                          onChange={(e) => setMessage(e.target.value)}
-                          disabled={!agent.active}
-                        />
-                        <div>
-                          <small>{agent.model || t("unset")}</small>
-                          {active ? (
-                            <button
-                              type="button"
-                              className="outline"
-                              onClick={() =>
-                                void save(
-                                  "tasks/" + active.id + "/cancel",
-                                  "POST",
-                                ).catch((e) => setErr(errorMessage(e)))
-                              }
-                            >
-                              {t("cancelRun")}
-                            </button>
-                          ) : (
-                            <button
-                              className="primary"
-                              disabled={
-                                !agent.active || busy || !message.trim()
-                              }
-                            >
-                              <Send size={14} />
-                              {t("send")}
-                            </button>
-                          )}
-                        </div>
-                      </form>
-                    </>
-                  ) : (
-                    <div className="empty">{t("agentEmpty")}</div>
-                  )}
-                </section>
+                {chatPanel}
               </div>
             </>
           )}

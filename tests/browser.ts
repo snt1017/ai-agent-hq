@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ["--no-sandbox"],
+  args: [
+    "--no-sandbox",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
 });
 try {
   const page = await browser.newPage();
@@ -12,6 +16,12 @@ try {
     .getByLabel("Password", { exact: true })
     .fill("test-director-passphrase");
   await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The office", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Atlas · Paused" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Connections", exact: true }).click();
   await page
     .getByRole("button", { name: "New connection", exact: true })
@@ -36,10 +46,36 @@ try {
   await dialog.getByLabel("Model or deployment").fill("contract-model");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Operations desk", exact: true })
-    .click();
-  await page.getByRole("button", { name: /Ada.*Engineer/ }).click();
+  await page.getByRole("button", { name: "The office", exact: true }).click();
+  const label = page.getByRole("button", {
+    name: "Ada · Available",
+    exact: true,
+  });
+  const stage = page.locator(".office-world canvas");
+  await expect(stage).toBeVisible();
+  const initial = await label.boundingBox();
+  assert.ok(initial);
+  await page.getByRole("button", { name: "Rotate right" }).click();
+  await expect
+    .poll(async () => Math.abs((await label.boundingBox())!.x - initial.x))
+    .toBeGreaterThan(2);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByRole("button", { name: "Reset view" }).click();
+  await expect
+    .poll(async () => Math.abs((await label.boundingBox())!.x - initial.x))
+    .toBeLessThan(2);
+  const nameBox = await label.boundingBox(),
+    canvas = await stage.boundingBox();
+  assert.ok(nameBox && canvas);
+  // Pick the figure's head in the 3D canvas beneath its projected nameplate.
+  const pixelsPerUnit = Math.min(canvas.height / 13.8, canvas.width / 19.35);
+  await page.mouse.click(
+    nameBox.x + nameBox.width / 2,
+    nameBox.y + nameBox.height + 0.53 * pixelsPerUnit,
+  );
+  await expect(
+    page.getByRole("region", { name: "Selected agent" }),
+  ).toBeVisible();
   const startingCursor = await (
     await page.request.get(new URL("/api/v1/events/cursor", page.url()).href)
   ).json();
@@ -73,7 +109,7 @@ try {
   );
   assert.ok(replay.includes("queued") && replay.includes("message_delta"));
   await page.reload();
-  await page.getByRole("button", { name: /Ada.*Engineer/ }).click();
+  await page.getByRole("button", { name: "Ada · Available" }).click();
   await expect(
     page.getByText("Received check persistence", { exact: true }),
   ).toBeVisible();
@@ -83,6 +119,64 @@ try {
   const rows = await r.json();
   assert.ok(rows[0].verifiedAt);
   assert.equal(rows[0].encrypted, undefined);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  const origin = new URL(page.url()).origin;
+  for (const name of ["Vale", "Sage", "Rowan"]) {
+    const response = await page.request.post(origin + "/api/v1/agents", {
+      data: {
+        name,
+        role: "Designer",
+        instructions: "Assist the director",
+        connectionId: rows[0].id,
+        model: "contract-model",
+      },
+    });
+    assert.ok(response.ok());
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Next floor" }).click();
+  await expect(
+    page.getByRole("button", { name: "Rowan · Available" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("button", { name: "Rowan Available", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Selected agent" }),
+  ).toBeVisible();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  );
+  // A WebGL-disabled client retains an agent selector and an actual room overview.
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...args: unknown[]
+    ) {
+      if (type === "webgl2") return null;
+      return Reflect.apply(original, this, [type, ...args]);
+    } as typeof original;
+  });
+  await page.reload();
+  await expect(page.locator(".office-poster")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator(".office-poster")
+        .evaluate((el) => (el as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: "Ada · Available", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Selected agent" }),
+  ).toBeVisible();
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

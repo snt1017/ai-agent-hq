@@ -33,11 +33,31 @@ export async function connectionModels(id: string) {
   const config = validateConfig(adapter, unseal(conn.encrypted));
   return adapter.listModels(config, AbortSignal.timeout(5000));
 }
-export const agents = () =>
-  db.agent.findMany({
+export async function agents() {
+  const rows = await db.agent.findMany({
     where: { archived: false },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: {
+      tasks: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 1,
+        select: { run: { select: { state: true } } },
+      },
+    },
   });
+  return rows.map(({ tasks, ...agent }) => {
+    const state = tasks[0]?.run?.state;
+    const officeState =
+      state === "running" || state === "queued"
+        ? state
+        : !agent.active
+          ? "paused"
+          : state === "failed" || state === "blocked"
+            ? state
+            : "available";
+    return { ...agent, officeState };
+  });
+}
 export interface AgentInput {
   name: string;
   role: string;
