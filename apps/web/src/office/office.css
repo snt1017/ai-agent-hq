@@ -433,3 +433,56 @@
     font-weight: 550;
   }
 }
+.office-plan {
+  position: absolute;
+  inset: 19% 10% 22%;
+  border: 1px solid #c6bdad;
+  border-top: 6px solid;
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: #efe3cd;
+  align-items: center;
+}
+.office-plan strong {
+  grid-column: 1/-1;
+  color: #304739;
+  text-align: center;
+}
+.plan-desk {
+  border-radius: 4px;
+  background: #c4a17b;
+  color: #382d24;
+  text-align: center;
+  font-size: 11px;
+}
+.office-fallback .office-labels {
+  flex-wrap: wrap;
+  max-height: 40%;
+  overflow: auto;
+}
+.capacity-note {
+  font-weight: 400;
+}
+.office-shell .heading {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .office-shell .heading {
+    gap: 6px 10px;
+  }
+  .office-shell .heading h1 {
+    flex: 1 1 auto;
+  }
+  .office-shell .office-live {
+    margin: 0;
+  }
+  .office-shell .heading .customize-trigger {
+    margin-left: auto;
+  }
+  .office-shell .heading .outline {
+    padding: 8px;
+    font-size: 12px;
+  }
+}

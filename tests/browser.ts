@@ -9,7 +9,8 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   await page.goto(process.env.WEB_URL ?? "http://web:8080");
   await page.getByLabel("Setup token").fill(process.env.SETUP_TOKEN!);
   await page
@@ -177,6 +178,107 @@ try {
   await expect(
     page.getByRole("region", { name: "Selected agent" }),
   ).toBeVisible();
+  // Customize from a mobile viewport with a fresh WebGL-capable page.
+  const custom = await page.context().newPage();
+  await custom.setViewportSize({ width: 390, height: 844 });
+  await custom.emulateMedia({ reducedMotion: "reduce" });
+  await custom.goto(origin);
+  await custom.getByRole("button", { name: "Customize office" }).click();
+  await page.close();
+  const form = custom.getByRole("dialog");
+  await form.getByLabel("Workspace name").fill("Juniper Studio");
+  await form.getByLabel("Office title").fill("The studio");
+  await form.getByLabel("Wall sign").fill("Juniper");
+  await form.getByLabel("Accent", { exact: true }).fill("#724077");
+  await form.getByLabel("Office wall").fill("#b494b8");
+  await form.getByRole("button", { name: "Add one desk" }).click();
+  await expect(form.getByLabel("Desks per floor")).toHaveValue("5");
+  await form.getByLabel("Desks per floor").selectOption("20");
+  await expect(
+    form.getByRole("button", { name: "Add one desk" }),
+  ).toBeDisabled();
+  const logo = await custom.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 16;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#724077";
+    ctx.fillRect(0, 0, 16, 16);
+    return c.toDataURL().split(",")[1];
+  });
+  await form.getByLabel(/Upload logo/).setInputFiles({
+    name: "studio.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(logo, "base64"),
+  });
+  await expect(form.getByRole("button", { name: "Remove logo" })).toBeVisible();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    custom.getByRole("heading", { name: "The studio" }),
+  ).toBeVisible();
+  await expect(custom.locator(".office-world canvas")).toBeVisible();
+  await expect(custom.locator(".office-name")).toHaveCount(5);
+  await expect(custom.getByRole("button", { name: "Next floor" })).toHaveCount(
+    0,
+  );
+  await custom.reload();
+  await expect(custom).toHaveTitle("The studio · Juniper Studio");
+  await expect(custom.locator(".capacity-note")).toContainText("20 desks");
+  await expect(custom.locator(".brand img")).toBeVisible();
+  for (let n = 6; n <= 21; n++) {
+    const created = await custom.request.post(origin + "/api/v1/agents", {
+      data: {
+        name: "Teammate " + n,
+        role: "Designer",
+        instructions: "Assist the director",
+        connectionId: rows[0].id,
+        model: "contract-model",
+      },
+    });
+    assert.ok(created.ok());
+  }
+  await custom.reload();
+  await expect(custom.locator(".office-name")).toHaveCount(20);
+  await expect(custom.locator(".office-world canvas")).toBeVisible();
+  await custom.getByRole("button", { name: "Next floor" }).click();
+  await custom.getByRole("button", { name: "Teammate 21 · Available" }).click();
+  await expect(
+    custom
+      .getByRole("region", { name: "Selected agent" })
+      .getByRole("heading", { name: "Teammate 21" }),
+  ).toBeVisible();
+  await custom.getByRole("button", { name: "Close", exact: true }).click();
+  const publicPage = await browser.newPage();
+  await publicPage.goto(origin);
+  await expect(
+    publicPage.getByRole("heading", { name: "The studio" }),
+  ).toBeVisible();
+  await expect(publicPage.locator(".office-name")).toHaveCount(0);
+  const data = (
+    await (await publicPage.request.get(origin + "/api/v1/session")).json()
+  ).appearance;
+  assert.equal(
+    (
+      await publicPage.request.put(origin + "/api/v1/appearance", { data })
+    ).status(),
+    401,
+  );
+  assert.equal(
+    (
+      await custom.request.put(origin + "/api/v1/appearance", {
+        data: { ...data, desks: 21 },
+      })
+    ).status(),
+    400,
+  );
+  assert.equal(data.accent, "#724077");
+  assert.equal(data.wall, "#b494b8");
+  assert.match(data.logo, /^data:image\/png;base64,/);
+  await publicPage.close();
+  await custom.getByRole("button", { name: "Customize office" }).click();
+  await form.getByRole("button", { name: "Restore defaults" }).click();
+  await expect(form.getByLabel("Desks per floor")).toHaveValue("4");
+  await form.getByRole("button", { name: "Close" }).click();
+  await expect(custom.locator(".capacity-note")).toContainText("20 desks");
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

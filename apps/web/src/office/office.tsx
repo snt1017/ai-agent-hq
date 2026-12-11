@@ -9,6 +9,8 @@ import {
   RotateCcw,
   RotateCw,
 } from "lucide-react";
+import { defaultAppearance, type Appearance } from "@ai-hq/core";
+import { floorPlan } from "./layout";
 import { t } from "../i18n";
 import type { Agent } from "../api";
 import { mountOffice } from "./scene";
@@ -17,10 +19,12 @@ import "./office.css";
 export function Office({
   agents,
   onSelect,
+  settings,
   preview = false,
 }: {
   agents: Agent[];
   onSelect?: (agent: Agent) => void;
+  settings: Appearance;
   preview?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null),
@@ -28,9 +32,12 @@ export function Office({
     labels = useRef(new Map<string, HTMLButtonElement>());
   const [unavailable, setUnavailable] = useState(false),
     [floor, setFloor] = useState(0);
-  const total = Math.max(1, Math.ceil(agents.length / 4)),
+  const total = Math.max(1, Math.ceil(agents.length / settings.desks)),
     current = Math.min(floor, total - 1),
-    team = agents.slice(current * 4, current * 4 + 4);
+    team = agents.slice(
+      current * settings.desks,
+      (current + 1) * settings.desks,
+    );
   const pick = useRef<(id: string) => void>(() => {});
   pick.current = (id) => {
     const agent = agents.find((candidate) => candidate.id === id);
@@ -39,8 +46,10 @@ export function Office({
   useEffect(() => {
     if (!host.current) return;
     try {
+      setUnavailable(false);
       view.current = mountOffice(
         host.current,
+        settings,
         (id) => pick.current(id),
         (id) => labels.current.get(id),
       );
@@ -51,7 +60,7 @@ export function Office({
       view.current?.dispose();
       view.current = null;
     };
-  }, []);
+  }, [settings]);
   useEffect(() => {
     view.current?.setResidents(
       team.map((agent) => ({ id: agent.id, state: agent.officeState })),
@@ -65,20 +74,44 @@ export function Office({
           (preview ? " office-preview" : "") +
           (unavailable ? " office-fallback" : "")
         }
-        aria-label={t("office")}
+        aria-label={settings.officeTitle}
       >
         <div className="office-world" ref={host} aria-hidden="true" />
-        {unavailable && (
-          <img
-            className="office-poster"
-            src="/office-overview.webp"
-            alt={t("officeOverview")}
-          />
-        )}
+        {unavailable &&
+          (settings.desks === 4 &&
+          settings.wall === defaultAppearance.wall &&
+          settings.sign === defaultAppearance.sign &&
+          !settings.logo ? (
+            <img
+              className="office-poster"
+              src="/office-overview.webp"
+              alt={t("officeOverview")}
+            />
+          ) : (
+            <div
+              className="office-plan"
+              aria-label={t("officeOverview")}
+              style={{
+                gridTemplateColumns:
+                  "repeat(" + floorPlan(settings.desks).columns + ",1fr)",
+                borderTopColor: settings.wall,
+              }}
+            >
+              <strong>{settings.sign}</strong>
+              {Array.from({ length: settings.desks }, (_, i) => (
+                <span className="plan-desk" key={i}>
+                  {i + 1}
+                </span>
+              ))}
+            </div>
+          ))}
         {!preview && (
           <div className="office-floor">
             <span className="floor-dot" />
             {t("officeFloor", { floor: String(current + 1).padStart(2, "0") })}
+            <span className="capacity-note">
+              · {t("deskCount", { count: settings.desks })}
+            </span>
             {total > 1 && (
               <>
                 <button

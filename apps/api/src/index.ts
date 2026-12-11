@@ -23,6 +23,8 @@ import { Fault } from "@ai-hq/core";
 import {
   db,
   seed,
+  appearance,
+  saveAppearance,
   registry,
   connect,
   connections,
@@ -45,6 +47,7 @@ class Api {
     return {
       authenticated: !!(await session(req.headers.cookie)),
       setup: (await db.director.count()) === 0,
+      appearance: await appearance(),
     };
   }
   @Post("login") async signin(
@@ -79,6 +82,9 @@ class Api {
     if (s) await db.session.deleteMany({ where: { digest: s.digest } });
     res.clearCookie("hq_session", { path: "/" });
     return { ok: true };
+  }
+  @Put("appearance") customize(@Body() body: unknown) {
+    return saveAppearance(body);
   }
   @Get("providers") catalog() {
     return registry.catalog();

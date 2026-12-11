@@ -162,3 +162,4 @@ export interface AgentRuntime {
     value: string;
   }>;
 }
+export * from "./appearance";

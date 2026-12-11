@@ -2,7 +2,15 @@
 
 The workspace opens on an isometric office. Drag the room to orbit, scroll or pinch to zoom, or use the camera buttons. Reset view returns to the original angle. Select a character or focus its nameplate and press Enter to open its conversation. On small screens the team list below the room provides the same action.
 
-Each floor has four desks. Creating a fifth agent opens a second floor in the floor selector. Agents are seated in creation order. An empty desk is available for the next agent. Before login the office preview contains only the furniture.
+## Customize the office
+
+Sign in as the director and open **Customize office** beside **New agent**. Set the workspace name, subtitle, office title and wall sign. Select an accent for buttons and navigation, a background color and a paint color for the 3D wall. Upload a PNG, JPEG or WebP logo (up to 8 MB). The browser scales the image to a small PNG for the brand mark and wall sign. The sign, colors and branding also appear on the public sign-in screen.
+
+Each floor starts with four desks. In **Desks per floor**, use the plus and minus buttons or select any number from 1 to 20. Click **Save** to resize the room and apply the changes. Empty desks are visible immediately. The office seats agents in creation order and opens additional floors when needed. Reducing capacity redistributes the team across floors and preserves conversations.
+
+Settings are shared by the workspace and saved to PostgreSQL. Reload another open session to see the latest settings. **Restore defaults** loads the original settings into the form. Click **Save** to apply them or close the form to discard edits.
+
+![A customized studio with twenty workstations and seven example agents](images/custom-office.webp)
 
 ## What the characters represent
 

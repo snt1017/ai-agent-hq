@@ -2,9 +2,13 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { officeModel } from "./model";
 
+import type { Appearance } from "@ai-hq/core";
+import { floorPlan } from "./layout";
+
 export type Resident = { id: string; state: string };
 export function mountOffice(
   host: HTMLDivElement,
+  settings: Appearance,
   onPick: (id: string) => void,
   getLabel: (id: string) => HTMLElement | undefined,
 ) {
@@ -22,17 +26,21 @@ export function mountOffice(
   renderer.toneMappingExposure = 1.02;
   host.appendChild(renderer.domElement);
   const scene = new T.Scene();
-  const office = officeModel();
+  const { west, south } = floorPlan(settings.desks);
+  const fit = Math.max((14.52 + west) / 14.52, (10.65 + south) / 10.65);
+  const office = officeModel(settings, moved);
   scene.add(office.room);
   scene.add(new T.HemisphereLight(0xfff4dd, 0xd6bd9c, 2.15));
   const sun = new T.DirectionalLight(0xffedd3, 2.6);
-  sun.position.set(-4, 19, 8);
+  sun.target.position.set(-west / 2, 0, south / 2);
+  scene.add(sun.target);
+  sun.position.set(-4 - west / 2, 19, 8 + south / 2);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -12,
-    right: 12,
-    top: 12,
-    bottom: -12,
+    left: -12 * fit,
+    right: 12 * fit,
+    top: 12 * fit,
+    bottom: -12 * fit,
     near: 0.5,
     far: 48,
   });
@@ -60,8 +68,8 @@ export function mountOffice(
   controls.maxPolarAngle = 1.19;
   controls.rotateSpeed = 0.65;
   controls.zoomSpeed = 0.8;
-  const target = new T.Vector3(0, 0.86, 0),
-    home = new T.Vector3(12, 13.9, 18.7);
+  const target = new T.Vector3(-west / 2, 0.86, south / 2),
+    home = new T.Vector3(12, 13.9, 18.7).multiplyScalar(fit);
   let width = 1,
     height = 1,
     dirty = true,
@@ -86,7 +94,7 @@ export function mountOffice(
     height = Math.max(1, rect.height);
     renderer.setSize(width, height, false);
     const aspect = width / height,
-      span = Math.max(13.8, 19.35 / aspect);
+      span = fit * Math.max(13.8, 19.35 / aspect);
     camera.left = (-span * aspect) / 2;
     camera.right = (span * aspect) / 2;
     camera.top = span / 2;

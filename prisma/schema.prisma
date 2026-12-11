@@ -72,3 +72,8 @@ model Session {
  digest String @id
  expiresAt DateTime
 }
+
+model WorkspaceAppearance {
+ id Int @id
+ settings Json
+}

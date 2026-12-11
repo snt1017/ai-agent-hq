@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import type { Appearance } from "@ai-hq/core";
+import { floorPlan } from "./layout";
+
 type Parent = THREE.Object3D;
 type Body = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 const oak = "#c58e5e",
@@ -8,18 +11,16 @@ const oak = "#c58e5e",
   pine = "#25584d",
   dark = "#304442",
   brass = "#bf995f";
-export const seats = [
-  [-5, -2.05],
-  [-1.55, -2.05],
-  [-5, 1.38],
-  [-1.55, 1.38],
-] as const;
 const rugs = ["#93b5a4", "#cba3ad", "#98b4cd", "#d5ac6b"];
 const shirts = ["#d17854", "#678cad", "#9d78a1", "#477e6d", "#cc9b45"];
 const skins = ["#be805d", "#945f46", "#e6b28a", "#c38d6c"];
 const hair = ["#493630", "#352d2c", "#7d5140", "#4b3b32"];
 
-export function officeModel() {
+export function officeModel(settings: Appearance, invalidate: () => void) {
+  const { seats, west, south } = floorPlan(settings.desks);
+  const cx = -west / 2,
+    cz = south / 2;
+  let disposed = false;
   const geometries = {
     rim: new THREE.TorusGeometry(0.085, 0.012, 5, 14),
     box: new THREE.BoxGeometry(1, 1, 1),
@@ -111,14 +112,17 @@ export function officeModel() {
     z: number,
     w: number,
     h: number,
-    paint: (ctx: CanvasRenderingContext2D) => void,
+    paint: (
+      ctx: CanvasRenderingContext2D,
+      texture: THREE.CanvasTexture,
+    ) => void,
   ) {
     const canvas = document.createElement("canvas");
     canvas.width = 640;
     canvas.height = 256;
     const ctx = canvas.getContext("2d")!;
-    paint(ctx);
     const tex = new THREE.CanvasTexture(canvas);
+    paint(ctx, tex);
     tex.colorSpace = THREE.SRGBColorSpace;
     textures.push(tex);
     const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
@@ -308,14 +312,14 @@ export function officeModel() {
     );
   }
   // A cutaway timber floor with a separate front veranda.
-  box(room, "#a6754f", 0, -0.39, 0, 14.52, 0.46, 10.65);
-  box(room, "#eed6af", 0, -0.132, 0, 14.63, 0.1, 10.76);
+  box(room, "#a6754f", cx, -0.39, cz, 14.52 + west, 0.46, 10.65 + south);
+  box(room, "#eed6af", cx, -0.132, cz, 14.63 + west, 0.1, 10.76 + south);
   const boards = ["#e5cda7", "#ecd5af", "#e8d1ab", "#efd9b5"];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < Math.ceil(26 + south / 0.407); i++) {
     const z = -5.1 + i * 0.407;
     const split = -3.7 + (i % 4) * 2.13;
     for (const [a, b] of [
-      [-7.22, split],
+      [-7.22 - west, split],
       [split, 7.22],
     ])
       box(
@@ -329,29 +333,60 @@ export function officeModel() {
         0.396,
       );
   }
-  box(room, "#60857d", -3.6, 1.52, -5.17, 7.22, 3.05, 0.18);
+  box(room, settings.wall, -3.6 + cx, 1.52, -5.17, 7.22 + west, 3.05, 0.18);
   box(room, "#e7d3b2", 3.61, 1.52, -5.17, 7.22, 3.05, 0.18);
-  box(room, oak, 0, 3.07, -5.17, 14.55, 0.13, 0.24);
-  box(room, oak, 0, 0.16, -5.04, 14.42, 0.28, 0.11);
-  for (let j = 0; j < 22; j++)
-    box(room, "#79958a", -7.05 + j * 0.32, 1.5, -5.065, 0.028, 2.72, 0.02);
-  plaque(room, -3.4, 2.15, -5.035, 2.54, 0.9, (ctx) => {
+  box(room, oak, cx, 3.07, -5.17, 14.55 + west, 0.13, 0.24);
+  box(room, oak, cx, 0.16, -5.04, 14.42 + west, 0.28, 0.11);
+  for (let j = 0; j < 22 + west / 0.32; j++)
+    box(
+      room,
+      settings.wall,
+      -7.05 - west + j * 0.32,
+      1.5,
+      -5.065,
+      0.028,
+      2.72,
+      0.02,
+    );
+  plaque(room, -3.4, 2.15, -5.035, 2.54, 0.9, (ctx, texture) => {
     ctx.fillStyle = "#eaddbb";
     ctx.fillRect(0, 0, 640, 256);
     ctx.fillStyle = "#214e43";
     ctx.font = "bold 133px Georgia";
     ctx.textAlign = "center";
-    ctx.fillText("AI HQ", 320, 176);
+    ctx.fillText(
+      settings.sign,
+      settings.logo ? 397 : 320,
+      176,
+      settings.logo ? 440 : 580,
+    );
+    if (settings.logo) {
+      const image = new Image();
+      image.onload = () => {
+        if (disposed) return;
+        const scale = 145 / Math.max(image.width, image.height);
+        ctx.drawImage(
+          image,
+          89 - (image.width * scale) / 2,
+          128 - (image.height * scale) / 2,
+          image.width * scale,
+          image.height * scale,
+        );
+        texture.needsUpdate = true;
+        invalidate();
+      };
+      image.src = settings.logo;
+    }
   });
   // Tall industrial windows along the open western wall.
-  box(room, "#e6d4b8", -7.2, 0.33, 0, 0.18, 0.65, 10.38);
-  for (let j = 0; j <= 6; j++) {
+  box(room, "#e6d4b8", -7.2 - west, 0.33, cz, 0.18, 0.65, 10.38 + south);
+  for (let j = 0; j <= Math.round(6 + south / 1.7); j++) {
     const z = -5.12 + j * 1.7;
-    box(room, pine, -7.2, 1.89, z, 0.115, 2.59, 0.085);
+    box(room, pine, -7.2 - west, 1.89, z, 0.115, 2.59, 0.085);
   }
   for (const y of [0.67, 1.94, 3.14])
-    box(room, pine, -7.2, y, 0, 0.12, 0.085, 10.34);
-  box(room, oak, -7.16, 0.72, 0, 0.37, 0.095, 10.42);
+    box(room, pine, -7.2 - west, y, cz, 0.12, 0.085, 10.34 + south);
+  box(room, oak, -7.16 - west, 0.72, cz, 0.37, 0.095, 10.42 + south);
   // A curved terracotta doorway, brass hardware and a geometric print.
   const arch = new THREE.Shape();
   arch.moveTo(-0.75, 0);
@@ -403,7 +438,7 @@ export function officeModel() {
         0.34 + ((j + k) % 3) * 0.115,
       );
   plant(shelf, 0.56, 0, 0.39, cream, 1.08);
-  for (let i = 0; i < 4; i++) desk(seats[i][0], seats[i][1], i);
+  seats.forEach(({ x, z }, i) => desk(x, z, i % rugs.length));
   // Meeting table and bentwood chairs.
   const meeting = group(room, 4.08, 0, -2.43);
   box(meeting, "#d9bb89", 0, 0.026, 0, 4.42, 0.052, 2.97);
@@ -454,24 +489,25 @@ export function officeModel() {
     0.41,
   ).rotation.z = Math.PI;
   // Veranda, bench and planters along the front edge.
-  box(room, "#aa805a", 0, 0.045, 4.01, 14.38, 0.09, 2.34);
-  for (let k = 0; k < 42; k++)
+  box(room, "#aa805a", cx, 0.045, 4.01 + south, 14.38 + west, 0.09, 2.34);
+  for (let k = 0; k < Math.round(42 + west / 0.342); k++)
     box(
       room,
       ["#c69269", "#d0a177", "#d3a881"][k % 3],
-      -7.01 + k * 0.342,
+      -7.01 - west + k * 0.342,
       0.106,
-      4.02,
+      4.02 + south,
       0.33,
       0.04,
       2.28,
     );
-  const bench = group(room, 1.8, 0.13, 4.14);
+  const bench = group(room, 1.8, 0.13, 4.14 + south);
   legs(bench, 2.62, 0.42, 0.23, 0.45, pine);
   for (const z of [-0.24, 0, 0.24])
     box(bench, oak, 0, 0.5, z, 3.05, 0.12, 0.215);
-  olive(room, 5.75, 4.23);
-  for (const x of [-2.9, -6.4]) plant(room, x, 4.23, 0.91, "#ac7556", 0.13);
+  olive(room, 5.75, 4.23 + south);
+  for (const x of [-2.9, -6.4])
+    plant(room, x, 4.23 + south, 0.91, "#ac7556", 0.13);
   plant(room, 6.52, 0.8, 1.42, cream);
   plant(room, -6.2, -4.2, 1.18, "#c09d6d");
   plant(room, -0.1, -4.14, 0.76, cream);
@@ -506,7 +542,7 @@ export function officeModel() {
       (h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0,
       0,
     );
-    const [x, z] = seats[slot];
+    const { x, z } = seats[slot];
     const root = group(room, x + 0.45, 0, z - 0.63, -0.46);
     const body = group(root, 0, 0.56, 0);
     const skin = skins[hash % skins.length],
@@ -589,6 +625,7 @@ export function officeModel() {
     room,
     avatar,
     dispose() {
+      disposed = true;
       Object.values(geometries).forEach((g) => g.dispose());
       [...extras, ...merged].forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { db, tasks, history } from "@ai-hq/platform";
+import { db, tasks, history, appearance } from "@ai-hq/platform";
 const agent = await db.agent.findFirstOrThrow({ where: { name: "Ada" } });
 if (process.argv[2] === "prepare") {
   const one = await tasks.assign(agent.id, "recover queued work", "recovery");
@@ -27,6 +27,9 @@ if (process.argv[2] === "prepare") {
     },
   });
 } else {
+  const style = await appearance();
+  assert.equal(style.desks, 20);
+  assert.equal(style.brand, "Juniper Studio");
   for (let i = 0; i < 100; i++) {
     const runs = await history(agent.id);
     if (

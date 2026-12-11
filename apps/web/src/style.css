@@ -534,3 +534,145 @@ form label {
 .overlay {
   z-index: 10;
 }
+
+.mark img,
+.sample-symbol img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mark:has(img) {
+  background: transparent;
+}
+.brand,
+.brand > div,
+.heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.brand strong,
+.brand small {
+  display: block;
+}
+.customize-dialog {
+  width: min(490px, 94vw);
+}
+.customize-dialog form {
+  display: grid;
+  gap: 12px;
+}
+.customize-dialog form label {
+  margin: 0;
+}
+.appearance-grid,
+.palette-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.palette-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.palette-fields input {
+  height: 36px;
+  width: 100%;
+  cursor: pointer;
+  padding: 3px;
+}
+.brand-sample {
+  border-left: 4px solid;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 6px;
+  color: #15251e;
+  background-image: linear-gradient(#ffffffa8, #ffffffa8) !important;
+  overflow-wrap: anywhere;
+}
+.brand-sample strong {
+  font:
+    22px Georgia,
+    serif;
+}
+.sample-symbol {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+.desk-setting,
+.desk-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk-setting {
+  justify-content: space-between;
+}
+.desk-stepper button {
+  padding: 6px;
+  border: 1px solid #ccd5ca;
+  border-radius: 5px;
+}
+.desk-stepper select {
+  width: auto;
+}
+:root[data-custom-palette="true"] .shell,
+:root[data-custom-palette="true"] .access {
+  background: var(--hq-background);
+  color: var(--hq-page-ink, #172b23);
+}
+:root[data-custom-palette="true"] .panel,
+:root[data-custom-palette="true"] .accesscard {
+  color: #223931;
+}
+:root[data-custom-palette="true"] .office-shell .heading .primary,
+:root[data-custom-palette="true"] .primary,
+:root[data-custom-palette="true"] .shell:not(.office-shell) > aside {
+  background: var(--hq-accent);
+  color: var(--hq-contrast);
+}
+:root[data-custom-palette="true"] .mark:not(:has(img)),
+:root[data-custom-palette="true"]
+  .office-shell
+  > aside
+  nav
+  button[aria-current] {
+  background: color-mix(in srgb, var(--hq-accent) 17%, white);
+  color: color-mix(in srgb, var(--hq-accent) 58%, black);
+}
+:root[data-custom-palette="true"] .office-shell > aside {
+  background: color-mix(in srgb, var(--hq-background) 65%, white);
+  color: #203c2c;
+}
+:root[data-custom-palette="true"] .office-map {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--hq-background) 60%, white),
+    var(--hq-background)
+  );
+}
+:root[data-custom-palette="true"] .accesscard {
+  background: #fffef8;
+}
+
+:root[data-custom-palette="true"] .office-live,
+:root[data-custom-palette="true"] .access-world h1 {
+  color: var(--hq-page-ink);
+}
+:root[data-custom-palette="true"] .shell:not(.office-shell) > aside nav button,
+:root[data-custom-palette="true"] .shell:not(.office-shell) > aside small {
+  color: var(--hq-contrast);
+}
+:root[data-custom-palette="true"]
+  .shell:not(.office-shell)
+  > aside
+  nav
+  button:is(:hover, [aria-current]) {
+  background: color-mix(in srgb, var(--hq-accent) 85%, var(--hq-contrast));
+}
+.office-shell .brand {
+  max-width: min(240px, 65vw);
+}

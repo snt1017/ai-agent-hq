@@ -34,21 +34,27 @@ import {
   type Task,
   type Tab,
 } from "./api";
+import { defaultAppearance, type Appearance } from "@ai-hq/core";
+import { Customize, applyTheme } from "./customize";
 import { Editor } from "./editor";
 import { t } from "./i18n";
 import "./style.css";
 const Office = React.lazy(() =>
   import("./office/office").then((module) => ({ default: module.Office })),
 );
-function Mark() {
+function Mark({ settings }: { settings: Appearance }) {
   return (
     <div className="brand">
       <span className="mark">
-        <Layers3 size={24} />
+        {settings.logo ? (
+          <img src={settings.logo} alt="" />
+        ) : (
+          <Layers3 size={24} />
+        )}
       </span>
       <div>
-        <strong>{t("brand")}</strong>
-        <small>{t("brandSub")}</small>
+        <strong>{settings.brand}</strong>
+        <small>{settings.subtitle}</small>
       </div>
     </div>
   );
@@ -72,18 +78,29 @@ function App() {
   const [auth, setAuth] = useState<{
     authenticated: boolean;
     setup: boolean;
+    appearance: Appearance;
   }>();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const load = () =>
-    api<{ authenticated: boolean; setup: boolean }>("session")
+    api<{ authenticated: boolean; setup: boolean; appearance: Appearance }>(
+      "session",
+    )
       .then(setAuth)
       .catch((e) => setErr(errorMessage(e)));
   useEffect(() => {
     void load();
   }, []);
+  const settings = auth?.appearance ?? defaultAppearance;
+  useEffect(() => applyTheme(settings), [settings]);
   if (auth?.authenticated)
-    return <Workspace logout={() => void api("logout", "POST").then(load)} />;
+    return (
+      <Workspace
+        settings={settings}
+        onAppearance={(appearance) => setAuth({ ...auth, appearance })}
+        logout={() => void api("logout", "POST").then(load)}
+      />
+    );
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -104,15 +121,15 @@ function App() {
   return (
     <main className="access office-access">
       <div className="access-world">
-        <h1>{t("office")}</h1>
+        <h1>{settings.officeTitle}</h1>
         {auth && (
           <React.Suspense fallback={null}>
-            <Office preview agents={[]} />
+            <Office preview agents={[]} settings={settings} />
           </React.Suspense>
         )}
       </div>
       <section className="accesscard">
-        <Mark />
+        <Mark settings={settings} />
         <div className="rule" />
         <h1>{t(auth?.setup ? "setup" : "access")}</h1>
         <p>{t(auth?.setup ? "setupHint" : "accessHint")}</p>
@@ -145,7 +162,15 @@ function App() {
     </main>
   );
 }
-function Workspace({ logout }: { logout: () => void }) {
+function Workspace({
+  logout,
+  settings,
+  onAppearance,
+}: {
+  logout: () => void;
+  settings: Appearance;
+  onAppearance: (s: Appearance) => void;
+}) {
   const [tab, setTab] = useState<Tab>("office"),
     [agents, setAgents] = useState<Agent[]>([]),
     [links, setLinks] = useState<Connection[]>([]),
@@ -159,6 +184,7 @@ function Workspace({ logout }: { logout: () => void }) {
     [log, setLog] = useState<Task[]>([]),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const closeInspector = () => setInspecting(false);
   useEffect(() => {
@@ -393,7 +419,7 @@ function Workspace({ logout }: { logout: () => void }) {
   return (
     <div className={tab === "office" ? "shell office-shell" : "shell"}>
       <aside>
-        <Mark />
+        <Mark settings={settings} />
         <nav aria-label={t("workspace")}>
           {(Object.keys(nav) as Tab[]).map((k) => {
             const Icon = nav[k];
@@ -408,7 +434,7 @@ function Workspace({ logout }: { logout: () => void }) {
                 }}
               >
                 <Icon size={18} />
-                {t(k)}
+                {k === "office" ? settings.officeTitle : t(k)}
               </button>
             );
           })}
@@ -427,7 +453,7 @@ function Workspace({ logout }: { logout: () => void }) {
       <main className="content">
         <header>
           <span>
-            <Command size={15} /> AI HQ <b>/</b> {t(tab)}
+            <Command size={15} /> {settings.brand} <b>/</b> {t(tab)}
           </span>
           <small>
             <Radio size={14} />
@@ -436,12 +462,21 @@ function Workspace({ logout }: { logout: () => void }) {
         </header>
         <section className="body">
           <div className="heading">
-            <h1>{t(tab)}</h1>
+            <h1>{tab === "office" ? settings.officeTitle : t(tab)}</h1>
             {tab === "office" && (
               <span className="office-live">
                 <Radio size={13} />
                 {t(online ? "live" : "reconnecting")}
               </span>
+            )}
+            {tab === "office" && (
+              <button
+                className="outline customize-trigger"
+                onClick={() => setCustomizing(true)}
+              >
+                <Settings2 size={16} />
+                {t("customizeOffice")}
+              </button>
             )}
             {tab !== "activity" && (
               <button
@@ -469,6 +504,7 @@ function Workspace({ logout }: { logout: () => void }) {
                 fallback={<div className="office-map" aria-busy="true" />}
               >
                 <Office
+                  settings={settings}
                   agents={agents}
                   onSelect={(a) => {
                     if (selected !== a.id) {
@@ -611,6 +647,13 @@ function Workspace({ logout }: { logout: () => void }) {
           )}
         </section>
       </main>
+      {customizing && (
+        <Customize
+          settings={settings}
+          onSave={onAppearance}
+          close={() => setCustomizing(false)}
+        />
+      )}
       {modal && (
         <Editor
           key={modal}

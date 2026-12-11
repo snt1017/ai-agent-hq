@@ -16,6 +16,8 @@ curl --fail http://127.0.0.1:4310/api/v1/health
 
 Open [the workspace](http://127.0.0.1:4310). On first launch enter the `SETUP_TOKEN` from the local `.env` and choose a director password of at least 12 characters. Setup works once per database. Store the generated file privately. Its encryption key is needed to recover your provider connections.
 
+Change the logo, titles, colors and number of desks (1–20 per floor) in **The office → Customize office**.
+
 1. Open **Connections → New connection** and select a provider. The connector supplies the form.
 2. Open **Agents → New agent**. Choose the connection, enter the exact model or deployment identifier, and write the agent's instructions. You can also configure Atlas.
 3. In **The office**, click the agent or its nameplate and send a message. The agent's first successful response verifies that connection and model. Open **Activity** to inspect recent tasks.
