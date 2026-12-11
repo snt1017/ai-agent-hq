@@ -1,0 +1,36 @@
+# Roadmap and validation
+
+| Milestone           | Delivered                                                                                                                                                          | Next acceptance evidence                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 1 · Functional core | Compose, migrations, director login, agent management, three connection schemas, real provider transports, durable queue, events, English UI and contributor suite | Live validation for each authorized cloud account                                                 |
+| 2 · Orchestration   | Read/write external MCP tools, manual assignment, cancellation and runtime ports                                                                                   | Atlas delegation graph, approvals, MCP client hub and verified code runtimes on an owned sbx host |
+| 3 · Office          | Operations desk, agent directory, chat and recent run activity                                                                                                     | PixiJS office and Kanban consuming the same event history                                         |
+| 4 · Expansion       | Token counts from provider responses and configurable PostgreSQL/Valkey endpoints                                                                                  | Shared memory, optional pgvector, scheduling, hard budgets, telemetry and additional providers    |
+
+The product currently supports one director, one conversation per agent and one active task per agent. Creating the seeded Atlas profile does not enable autonomous delegation. A successful contract test proves adapter behavior against a fixture; a live conversation marks a specific connection/model pair verified.
+
+## Live validation ledger
+
+| Integration                | Evidence                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Azure OpenAI               | SDK contract covered. Live deployment and authorized credential required.                                                 |
+| Amazon Bedrock             | SDK contract covered. Live region, model/profile and IAM identity required.                                               |
+| Ollama                     | Live local smoke passed using smollm2:135m. The adapter returned text and reported 22 input and 15 output tokens.         |
+| AWS managed infrastructure | Deployment mapping documented. Operator environment required.                                                             |
+| Docker Sandboxes           | Local preflight implemented. This workstation lacks sbx and does not expose KVM. Runner lifecycle integration is pending. |
+
+## Acceptance record
+
+Validated locally on December 11, 2026 with the same container check used by GitHub Actions.
+
+| Product acceptance                                            | Evidence                                                                                                                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Boot using Compose                                         | Web and MCP on loopback, health check passed, migrations applied                                                                                                       |
+| 2–3. Create an agent and configure a provider/model           | Chromium form test creates a connection and an agent through the public UI                                                                                             |
+| 4. Real conversation                                          | Two-turn local Ollama conversation through PostgreSQL, BullMQ, Valkey and the worker; model discovery and committed stream events verified                             |
+| 5. Assign a different provider to another agent               | Three production packages registered; real Azure/Bedrock account acceptance pending                                                                                    |
+| 6–7. Assign an objective to Atlas and delegate                | Manual assignment implemented; autonomous planning and delegation pending                                                                                              |
+| 8–10. Connect an MCP server, run a tool and approve an action | Outbound MCP hub, tool execution and approval flow pending                                                                                                             |
+| 11. Inspect results and events                                | Browser verifies the answer, replays missed WebSocket events and reloads persisted history                                                                             |
+| 12. Restart without losing history                            | Restart test checks idempotency, queued dispatch and blocked uncertain outcomes. Restored PostgreSQL and an externally configured Valkey endpoint process another task |
+| 13. Assign from an external MCP client                        | Authenticated MCP client lists agents, submits a task and reads its completed result; read-only credentials cannot cancel tasks                                        |

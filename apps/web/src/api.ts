@@ -1,0 +1,56 @@
+import type { Field } from "@ai-hq/core";
+import { t } from "./i18n";
+export type Agent = {
+  id: string;
+  name: string;
+  role: string;
+  instructions: string;
+  model: string;
+  connectionId: string | null;
+  active: boolean;
+};
+export type Connection = {
+  id: string;
+  name: string;
+  provider: string;
+  verifiedAt: string | null;
+  verifiedModel: string | null;
+};
+export type Provider = {
+  id: string;
+  name: string;
+  modelDiscovery: boolean;
+  fields: Field[];
+};
+export type Task = {
+  id: string;
+  agentId: string;
+  prompt: string;
+  createdAt: string;
+  run: {
+    answer: string;
+    state: string;
+    error: string | null;
+    model: string;
+    provider: string;
+  };
+};
+export type Tab = "desk" | "agents" | "connections" | "activity";
+export async function api<T>(
+  path: string,
+  method = "GET",
+  data?: unknown,
+): Promise<T> {
+  const r = await fetch("/api/v1/" + path, {
+    method,
+    headers: data ? { "Content-Type": "application/json" } : undefined,
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(e.code ?? "error");
+  }
+  return r.json();
+}
+export const errorMessage = (e: unknown) =>
+  t(e instanceof Error ? e.message : "error");

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+file=${1:-.env}
+umask 077
+set -C
+{
+ echo COMPOSE_PROFILES=local
+ for key in POSTGRES_PASSWORD SETUP_TOKEN ENCRYPTION_KEY MCP_READ_TOKEN MCP_WRITE_TOKEN; do
+   value=$(openssl rand -hex 32)
+   printf '%s=%s\n' "$key" "$value"
+ done
+} > "$file"
+echo "Wrote $file with private permissions. Use its SETUP_TOKEN to create the director account."

@@ -1,0 +1,97 @@
+name: ai-hq
+x-app: &app
+  image: ${HQ_IMAGE:-ai-hq-app:local}
+  build: { context: ., target: app }
+  restart: unless-stopped
+  init: true
+x-data: &data
+  DATABASE_URL: ${DATABASE_URL:-postgresql://hq:${POSTGRES_PASSWORD:?run scripts/setup}@postgres:5432/hq}
+  VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    profiles: [local]
+    restart: unless-stopped
+    environment:
+      {
+        POSTGRES_DB: hq,
+        POSTGRES_USER: hq,
+        POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?run scripts/setup}",
+      }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      {
+        test: [CMD-SHELL, pg_isready -U hq -d hq],
+        interval: 3s,
+        timeout: 3s,
+        retries: 30,
+      }
+  valkey:
+    image: valkey/valkey:8-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
+    profiles: [local]
+    restart: unless-stopped
+    command:
+      [valkey-server, --appendonly, "yes", --maxmemory-policy, noeviction]
+    volumes: [queue:/data]
+    healthcheck:
+      { test: [CMD, valkey-cli, ping], interval: 3s, timeout: 3s, retries: 30 }
+  migrate:
+    <<: *app
+    restart: "no"
+    environment: *data
+    command:
+      [
+        sh,
+        -ec,
+        "for n in 1 2 3 4 5 6 7 8 9 10; do pnpm db:migrate && exit 0; sleep 2; done; exit 1",
+      ]
+  api:
+    <<: *app
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      <<: *data
+      SETUP_TOKEN: ${SETUP_TOKEN:?run scripts/setup}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OLLAMA_ALLOWED_ORIGINS: ${OLLAMA_ALLOWED_ORIGINS:-http://ollama:11434}
+    healthcheck:
+      {
+        test:
+          [
+            CMD,
+            node,
+            -e,
+            "fetch('http://localhost:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+          ],
+        interval: 5s,
+        timeout: 4s,
+        retries: 30,
+      }
+  worker:
+    <<: *app
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    command: [pnpm, exec, tsx, apps/worker/src/index.ts]
+    environment:
+      <<: *data
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup}
+  mcp:
+    <<: *app
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    command: [pnpm, exec, tsx, apps/mcp-server/src/index.ts]
+    environment:
+      <<: *data
+      MCP_READ_TOKEN: ${MCP_READ_TOKEN:?run scripts/setup}
+      MCP_WRITE_TOKEN: ${MCP_WRITE_TOKEN:?run scripts/setup}
+    ports: ["127.0.0.1:${MCP_HOST_PORT:-4311}:3100"]
+  web:
+    image: ${HQ_WEB_IMAGE:-ai-hq-web:local}
+    build: { context: ., target: web }
+    restart: unless-stopped
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["127.0.0.1:${WEB_PORT:-4310}:8080"]
+  ollama:
+    image: ollama/ollama:0.12.3
+    profiles: [ollama]
+    restart: unless-stopped
+    volumes: [models:/root/.ollama]
+volumes: { db: {}, queue: {}, models: {} }

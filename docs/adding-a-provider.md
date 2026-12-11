@@ -1,0 +1,13 @@
+# Adding a provider
+
+The [Ollama package](../connectors/ollama/src/index.ts) is the reference. The small [contract example](../tests/fixture.ts) runs in the browser suite and demonstrates a connector with one configurable field. It is registered only by the test entry point.
+
+1. Create `connectors/<name>/package.json`. Copy the Ollama manifest, rename the package and declare the official SDK there if required. Export `./src/index.ts`. Install using the workspace's pinned pnpm and commit the lockfile.
+2. Implement the `Provider` interface from `@ai-hq/core`. Supply a unique stable ID, an English name and ordered connection fields. Supported field types are `text`, `password` and `url`. Mark required values and provide a short hint. Keep credentials out of field defaults and return values.
+3. Validate the destination and configuration before storage. A user-entered endpoint is network access from the worker. Restrict it to intended hosts and validate cloud identifiers. Pass the exact configured model or deployment to the official API. Keep automatic SDK retries disabled for ambiguous paid calls.
+4. Implement the async generator. Yield text as `{ text }` and reported counts as `{ inputTokens, outputTokens }`. Pass the abort signal to the transport and detect incomplete streams. Use `translateFailure` or a stable `Fault` to sanitize errors. Declare only capabilities exercised by the adapter.
+5. Add the package dependency to `packages/platform/package.json` and include the exported adapter in `createRegistry` in `packages/platform/src/registry.ts`. This is the only production registration. The API publishes its form and the worker can resolve its ID.
+6. Add `contract.ts` next to the package and call the shared [contract suite](../tests/provider-contract.ts). Intercept only the vendor transport. The test command discovers every connector’s contract automatically. Implement the optional listModels method if the server exposes a model catalog; the agent editor discovers it through the registry. Add adapter-specific validation and stream interruption cases.
+7. Write a package README containing required credentials, official references, the exact smoke command, expected result and validation status. Run `./scripts/check`, create a connection and agent from the UI and record a real response when credentials are available.
+
+To upgrade an SDK, keep the package ID and stored field keys stable. If a field shape must change, add a backward-compatible reader or a data migration. Exercise previously saved configurations and the real smoke test before updating the validation ledger.

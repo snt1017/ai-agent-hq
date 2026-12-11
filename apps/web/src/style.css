@@ -1,0 +1,536 @@
+@import "tailwindcss";
+:root {
+  font:
+    15px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  color: #223931;
+  background: #f7f7f2;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #bc8438;
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+.brand strong {
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+h1 {
+  font-size: clamp(32px, 3vw, 46px);
+  letter-spacing: -0.045em;
+}
+h2 {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+h3 {
+  font-size: 23px;
+}
+small {
+  display: block;
+  color: #64746b;
+  font-size: 12px;
+}
+button,
+.flexline,
+.actions,
+.heading,
+.panelhead,
+header,
+header span,
+header small,
+.brand,
+.identity,
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  background: #123e34;
+  color: #f5f8e9;
+  padding: 30px 16px;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  background: #d3e7a6;
+  color: #173d32;
+  border-radius: 10px;
+  width: 43px;
+  height: 43px;
+}
+.brand {
+  gap: 12px;
+  padding: 0 5px;
+}
+.brand strong {
+  font-size: 23px;
+  line-height: 1.2;
+}
+.brand small {
+  color: inherit;
+  opacity: 0.72;
+  font: 9px/1.5 monospace;
+  letter-spacing: 0.14em;
+}
+.identity {
+  margin-top: auto;
+  border-top: 1px solid #44665b;
+  padding-top: 18px;
+  font-size: 13px;
+}
+.identity small {
+  color: #bfd0bf;
+}
+.identity button {
+  margin-left: auto;
+}
+.badge {
+  background: #426859;
+  border-radius: 50%;
+  padding: 8px;
+}
+.identity .badge {
+  font-size: 11px;
+}
+nav {
+  margin-top: 46px;
+  display: grid;
+  gap: 7px;
+}
+nav button {
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: left;
+  color: #d8e4d9;
+}
+nav button[aria-current],
+nav button:hover {
+  background: #305b4e;
+  color: white;
+}
+header {
+  height: 65px;
+  border-bottom: 1px solid #d8ded4;
+  padding: 0 clamp(18px, 4vw, 60px);
+  justify-content: space-between;
+  font-size: 13px;
+}
+header b {
+  color: #aeb6ac;
+}
+header small {
+  color: #346650;
+}
+.body {
+  padding: 36px clamp(18px, 4vw, 60px);
+  max-width: 1520px;
+  margin: auto;
+}
+.heading,
+.flexline,
+.panelhead,
+.composer > div {
+  justify-content: space-between;
+}
+.primary,
+.outline {
+  border-radius: 7px;
+  padding: 9px 14px;
+  font-size: 13px;
+  justify-content: center;
+  font-weight: 600;
+}
+.primary {
+  background: #214f40;
+  color: #fff;
+}
+.primary:hover {
+  background: #37684f;
+}
+.outline {
+  border: 1px solid #cdd6cc;
+  background: white;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 25px 0;
+}
+.metrics > div,
+.panel,
+.accesscard,
+.dialog {
+  background: #fff;
+  border: 1px solid #d8ded3;
+  border-radius: 12px;
+}
+.metrics > div {
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.metrics span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #50655a;
+  font-size: 13px;
+}
+.metrics strong {
+  font:
+    34px Georgia,
+    serif;
+}
+.deskgrid {
+  display: grid;
+  grid-template-columns: minmax(195px, 0.8fr) minmax(285px, 1.7fr);
+  gap: 18px;
+  align-items: start;
+}
+.panelhead {
+  padding: 18px 20px;
+  border-bottom: 1px solid #e3e6dd;
+}
+.panelhead h2 {
+  font-size: 21px;
+}
+.roster {
+  padding: 8px;
+}
+.agentrow {
+  width: 100%;
+  padding: 12px;
+  border-radius: 7px;
+  text-align: left;
+}
+.agentrow svg {
+  margin-left: auto;
+}
+.agentrow.chosen {
+  background: #eff3e9;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 11px;
+  width: 40px;
+  height: 40px;
+  background: #c9d6cb;
+  color: #224c36;
+  font:
+    19px Georgia,
+    serif;
+  flex-shrink: 0;
+}
+.tone1 {
+  background: #edcf9b;
+  color: #5d4324;
+}
+.tone2 {
+  background: #e2d2bc;
+  color: #554c3e;
+}
+.tone3 {
+  background: #d8dbeb;
+  color: #434760;
+}
+.messages {
+  height: clamp(260px, 42vh, 500px);
+  overflow: auto;
+  padding: 18px;
+}
+.empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #53685b;
+}
+.empty svg {
+  margin: 0 auto 14px;
+  color: #688267;
+}
+.empty p,
+.card p,
+.accesscard p {
+  color: #667469;
+  font-size: 14px;
+}
+.messages article {
+  border-bottom: 1px solid #e9ebe5;
+  padding: 10px 4px;
+}
+.messages article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 3px 0 12px;
+}
+.composer {
+  border-top: 1px solid #e1e5dd;
+  padding: 14px;
+}
+.composer textarea {
+  min-height: 68px;
+}
+.composer > div {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.card {
+  padding: 22px;
+}
+.card h2 {
+  margin-top: 12px;
+}
+.card footer {
+  display: flex;
+  gap: 14px;
+  border-top: 1px solid #dde2d8;
+  padding-top: 14px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+.status {
+  width: fit-content;
+  border-radius: 15px;
+  background: #eff1eb;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8b958b;
+}
+.status.available i,
+.status.completed i,
+.status.verified i {
+  background: #418052;
+}
+.status.running i,
+.status.queued i {
+  background: #d09535;
+}
+.status.failed i {
+  background: #b14a3b;
+}
+.taskrow {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 16px 22px;
+  border-bottom: 1px solid #edf0e9;
+  overflow-wrap: anywhere;
+}
+.heading + .panel {
+  margin-top: 24px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #bfcbbf;
+  border-radius: 6px;
+  background: #fff;
+  color: #223931;
+  padding: 9px 11px;
+  outline-color: #518365;
+}
+textarea {
+  resize: vertical;
+}
+.access {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: linear-gradient(115deg, #e5ede2, #f5efe0);
+}
+.accesscard {
+  width: min(100%, 440px);
+  padding: 32px;
+}
+.accesscard h1 {
+  font-size: 32px;
+}
+.accesscard p {
+  margin: 7px 0 18px;
+}
+.rule {
+  height: 1px;
+  background: #dee2d9;
+  margin: 24px 0;
+}
+form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 14px;
+  font-weight: 550;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #162f2580;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.dialog {
+  width: min(470px, 100%);
+  max-height: 94vh;
+  overflow: auto;
+}
+.dialog form {
+  padding: 20px;
+}
+.dialog .actions {
+  justify-content: flex-end;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check input {
+  width: auto;
+}
+.error,
+[role="alert"] {
+  padding: 8px;
+  color: #913e30;
+  background: #fff2ed;
+  font-size: 13px;
+}
+.heading {
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  aside {
+    padding: 18px 9px;
+  }
+  .brand strong {
+    font-size: 18px;
+  }
+  .deskgrid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    gap: 7px;
+  }
+  .metrics > div {
+    padding: 10px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .heading h1 {
+    font-size: 33px;
+  }
+}
+@media (max-width: 620px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    padding: 10px 15px;
+  }
+  .identity {
+    display: none;
+  }
+  nav {
+    display: flex;
+    margin: 9px 0 0;
+    gap: 3px;
+    overflow: auto;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 7px;
+    white-space: nowrap;
+  }
+  nav svg {
+    width: 15px;
+  }
+  .metrics span {
+    font-size: 11px;
+  }
+  .body {
+    padding: 20px 14px;
+  }
+  .metrics {
+    margin: 16px 0;
+  }
+  header {
+    height: 42px;
+  }
+  .panelhead {
+    padding: 13px;
+  }
+  .deskgrid {
+    gap: 12px;
+  }
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(470px, calc(100% - 32px));
+  z-index: 11;
+}
+.overlay {
+  z-index: 10;
+}

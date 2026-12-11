@@ -1,0 +1,26 @@
+services:
+  postgres:
+    networks:
+      default: { aliases: [db-endpoint] }
+  valkey:
+    networks:
+      default: { aliases: [queue-endpoint] }
+  api:
+    command: [pnpm, exec, tsx, tests/boot.ts, api]
+  worker:
+    command: [pnpm, exec, tsx, tests/boot.ts, worker]
+  web:
+    ports: !reset []
+  mcp:
+    ports: !reset []
+  checks:
+    build: { context: ., target: checks }
+    image: ai-hq-checks:local
+    environment:
+      SETUP_TOKEN: ${SETUP_TOKEN}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://hq:${POSTGRES_PASSWORD}@postgres:5432/hq}
+      VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      MCP_READ_TOKEN: ${MCP_READ_TOKEN}
+      MCP_WRITE_TOKEN: ${MCP_WRITE_TOKEN}
+    tmpfs: [/tmp]

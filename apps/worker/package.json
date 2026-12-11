@@ -1,0 +1,10 @@
+{
+  "name": "@ai-hq/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ai-hq/platform": "workspace:*"
+  }
+}

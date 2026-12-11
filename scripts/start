@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+[ -f .env ] || ./scripts/setup
+exec docker compose up --build -d

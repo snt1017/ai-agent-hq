@@ -1,0 +1,22 @@
+{
+  "name": "@ai-hq/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ai-hq/core": "workspace:*",
+    "@radix-ui/react-dialog": "1.1.15",
+    "lucide-react": "0.544.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.13",
+    "tailwindcss": "4.1.13",
+    "vite": "7.3.8"
+  }
+}

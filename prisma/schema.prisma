@@ -1,0 +1,74 @@
+generator client {
+ provider = "prisma-client-js"
+}
+datasource db {
+ provider = "postgresql"
+ url = env("DATABASE_URL")
+}
+model Connection {
+ id String @id @default(uuid())
+ name String
+ provider String
+ encrypted String
+ verifiedAt DateTime?
+ verifiedModel String?
+ agents Agent[]
+ createdAt DateTime @default(now())
+}
+model Agent {
+ id String @id @default(uuid())
+ name String
+ role String
+ instructions String
+ model String
+ connectionId String?
+ connection Connection? @relation(fields:[connectionId], references:[id], onDelete:Restrict)
+ active Boolean @default(true)
+ archived Boolean @default(false)
+ createdAt DateTime @default(now())
+ tasks Task[]
+}
+model Task {
+ id String @id @default(uuid())
+ requestId String @unique
+ prompt String
+ agentId String
+ agent Agent @relation(fields:[agentId],references:[id])
+ createdAt DateTime @default(now())
+ run Run?
+ @@index([agentId,createdAt])
+}
+model Run {
+ id String @id @default(uuid())
+ taskId String @unique
+ task Task @relation(fields:[taskId],references:[id])
+ state String @default("queued")
+ connectionId String
+ provider String
+ model String
+ instructions String
+ answer String @default("")
+ error String?
+ inputTokens Int?
+ outputTokens Int?
+ heartbeat DateTime?
+ createdAt DateTime @default(now())
+ finishedAt DateTime?
+ @@index([state,createdAt])
+}
+model Event {
+ id Int @id @default(autoincrement())
+ taskId String
+ kind String
+ payload Json
+ createdAt DateTime @default(now())
+ @@index([taskId,id])
+}
+model Director {
+ id Int @id
+ passwordHash String
+}
+model Session {
+ digest String @id
+ expiresAt DateTime
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@ai-hq/bedrock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ai-hq/core": "workspace:*",
+    "@aws-sdk/client-bedrock-runtime": "3.1189.0"
+  }
+}

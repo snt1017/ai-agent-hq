@@ -1,0 +1,573 @@
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Activity,
+  ArrowUpRight,
+  Blocks,
+  CircleDot,
+  Command,
+  Layers3,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  Network,
+  Plus,
+  Radio,
+  Send,
+  Settings2,
+  Users,
+} from "lucide-react";
+import {
+  api,
+  errorMessage,
+  type Agent,
+  type Connection,
+  type Provider,
+  type Task,
+  type Tab,
+} from "./api";
+import { Editor } from "./editor";
+import { t } from "./i18n";
+import "./style.css";
+function Mark() {
+  return (
+    <div className="brand">
+      <span className="mark">
+        <Layers3 size={24} />
+      </span>
+      <div>
+        <strong>{t("brand")}</strong>
+        <small>{t("brandSub")}</small>
+      </div>
+    </div>
+  );
+}
+function Avatar({ agent }: { agent: Agent }) {
+  return (
+    <span className={"avatar tone" + (agent.name.charCodeAt(0) % 4)}>
+      {agent.name.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+function Status({ state }: { state: string }) {
+  return (
+    <span className={"status " + state}>
+      <i />
+      {t(state)}
+    </span>
+  );
+}
+function App() {
+  const [auth, setAuth] = useState<{
+    authenticated: boolean;
+    setup: boolean;
+  }>();
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = () =>
+    api<{ authenticated: boolean; setup: boolean }>("session")
+      .then(setAuth)
+      .catch((e) => setErr(errorMessage(e)));
+  useEffect(() => {
+    void load();
+  }, []);
+  if (auth?.authenticated)
+    return <Workspace logout={() => void api("logout", "POST").then(load)} />;
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      await api(
+        "login",
+        "POST",
+        Object.fromEntries(new FormData(e.currentTarget)),
+      );
+      await load();
+    } catch (e) {
+      setErr(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="access">
+      <section className="accesscard">
+        <Mark />
+        <div className="rule" />
+        <h1>{t(auth?.setup ? "setup" : "access")}</h1>
+        <p>{t(auth?.setup ? "setupHint" : "accessHint")}</p>
+        {auth && (
+          <form onSubmit={submit}>
+            {auth.setup && (
+              <label>
+                {t("token")}
+                <input name="setupToken" type="password" required />
+              </label>
+            )}
+            <label>
+              {t("password")}
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={auth.setup ? 12 : 1}
+                autoComplete={auth.setup ? "new-password" : "current-password"}
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              {t(auth.setup ? "begin" : "signin")}
+              <ArrowUpRight size={16} />
+            </button>
+          </form>
+        )}
+        {err && <p role="alert">{err}</p>}
+      </section>
+    </main>
+  );
+}
+function Workspace({ logout }: { logout: () => void }) {
+  const [tab, setTab] = useState<Tab>("desk"),
+    [agents, setAgents] = useState<Agent[]>([]),
+    [links, setLinks] = useState<Connection[]>([]),
+    [providers, setProviders] = useState<Provider[]>([]),
+    [tasks, setTasks] = useState<Task[]>([]),
+    [selected, setSelected] = useState("atlas"),
+    [modal, setModal] = useState<"agent" | "connection" | null>(null),
+    [draft, setDraft] = useState<Agent | null>(null),
+    [err, setErr] = useState(""),
+    [online, setOnline] = useState(false),
+    [log, setLog] = useState<Task[]>([]),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false);
+  const submission = useRef<{
+    agentId: string;
+    prompt: string;
+    requestId: string;
+  } | null>(null);
+  const epoch = useRef(0);
+  const replayCursor = useRef<number | null>(null);
+  const refresh = useCallback(async () => {
+    const n = ++epoch.current;
+    const [a, c, p, r, h] = await Promise.all([
+      api<Agent[]>("agents"),
+      api<Connection[]>("connections"),
+      api<Provider[]>("providers"),
+      api<Task[]>("tasks"),
+      api<Task[]>("tasks?agentId=" + encodeURIComponent(selected)),
+    ]);
+    if (n !== epoch.current) return;
+    setAgents(a);
+    setLinks(c);
+    setProviders(p);
+    setTasks(r);
+    setLog(h);
+  }, [selected]);
+  useEffect(() => {
+    let stopped = false;
+    let socket: WebSocket;
+    let timer: ReturnType<typeof setTimeout>;
+    let redraw: ReturnType<typeof setTimeout> | undefined;
+    async function open() {
+      try {
+        if (replayCursor.current === null)
+          replayCursor.current = (
+            await api<{ id: number }>("events/cursor")
+          ).id;
+        if (stopped) return;
+        await refresh();
+        if (stopped) return;
+        const url = new URL("/api/v1/live", location.href);
+        url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        url.searchParams.set("after", String(replayCursor.current));
+        socket = new WebSocket(url);
+        socket.onopen = () => setOnline(true);
+        socket.onmessage = ({ data }) => {
+          replayCursor.current = JSON.parse(data).id;
+          if (!redraw)
+            redraw = setTimeout(() => {
+              redraw = undefined;
+              void refresh().catch((e) => setErr(errorMessage(e)));
+            }, 100);
+        };
+        socket.onclose = retry;
+      } catch (e) {
+        if (!stopped) {
+          setErr(errorMessage(e));
+          retry();
+        }
+      }
+    }
+    function retry() {
+      if (!stopped) {
+        setOnline(false);
+        timer = setTimeout(() => void open(), 1500);
+      }
+    }
+    void open();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      clearTimeout(redraw);
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    };
+  }, [refresh]);
+  const agent = agents.find((a) => a.id === selected);
+  const active = log.find((r) => ["running", "queued"].includes(r.run.state));
+  const nav = {
+    desk: LayoutDashboard,
+    agents: Users,
+    connections: Network,
+    activity: Activity,
+  };
+  function edit(a: Agent | null) {
+    setErr("");
+    setDraft(a);
+    setModal("agent");
+  }
+  async function save(path: string, method: string, data?: unknown) {
+    setErr("");
+    await api(path, method, data);
+    await refresh();
+    setModal(null);
+  }
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!agent || !message.trim() || busy) return;
+    setBusy(true);
+    setErr("");
+    try {
+      if (
+        submission.current?.agentId !== agent.id ||
+        submission.current.prompt !== message
+      ) {
+        submission.current = {
+          agentId: agent.id,
+          prompt: message,
+          requestId: Array.from(
+            crypto.getRandomValues(new Uint8Array(16)),
+            (n) => n.toString(16).padStart(2, "0"),
+          ).join(""),
+        };
+      }
+      await api("tasks", "POST", submission.current);
+      submission.current = null;
+      setMessage("");
+      await refresh();
+    } catch (e) {
+      setErr(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function roster() {
+    return (
+      <div className="roster">
+        {agents.map((a) => (
+          <button
+            key={a.id}
+            className={"agentrow " + (a.id === selected ? "chosen" : "")}
+            onClick={() => {
+              setSelected(a.id);
+              setTab("desk");
+              setMessage("");
+            }}
+          >
+            <Avatar agent={a} />
+            <span>
+              <strong>{a.name}</strong>
+              <small>{a.role}</small>
+            </span>
+            <ArrowUpRight size={15} />
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="shell">
+      <aside>
+        <Mark />
+        <nav aria-label={t("workspace")}>
+          {(Object.keys(nav) as Tab[]).map((k) => {
+            const Icon = nav[k];
+            return (
+              <button
+                key={k}
+                aria-current={tab === k ? "page" : undefined}
+                onClick={() => {
+                  setErr("");
+                  setTab(k);
+                }}
+              >
+                <Icon size={18} />
+                {t(k)}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="identity">
+          <div className="badge">HQ</div>
+          <span>
+            {t("director")}
+            <small>{t("workspaceName")}</small>
+          </span>
+          <button aria-label={t("signout")} onClick={logout}>
+            <LogOut size={16} />
+          </button>
+        </div>
+      </aside>
+      <main className="content">
+        <header>
+          <span>
+            <Command size={15} /> AI HQ <b>/</b> {t(tab)}
+          </span>
+          <small>
+            <Radio size={14} />
+            {t(online ? "live" : "reconnecting")}
+          </small>
+        </header>
+        <section className="body">
+          <div className="heading">
+            <h1>{t(tab)}</h1>
+            {tab !== "activity" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  if (tab === "connections") {
+                    setErr("");
+                    setModal("connection");
+                  } else edit(null);
+                }}
+              >
+                <Plus size={16} />
+                {t(tab === "connections" ? "newConnection" : "newAgent")}
+              </button>
+            )}
+          </div>
+          {err && !modal && (
+            <p className="error" role="alert">
+              {err}
+            </p>
+          )}
+          {tab === "desk" && (
+            <>
+              <div className="metrics">
+                {[
+                  [Users, t("runnable"), agents.filter((a) => a.active).length],
+                  [Blocks, t("connectionCount"), links.length],
+                  [CircleDot, t("runs"), tasks.length],
+                ].map(([I, title, count]) => {
+                  const Icon = I as typeof Users;
+                  return (
+                    <div key={String(title)}>
+                      <span>
+                        <Icon size={17} />
+                        {String(title)}
+                      </span>
+                      <strong>{String(count)}</strong>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="deskgrid">
+                <section className="panel">
+                  <div className="panelhead">
+                    <h2>{t("directory")}</h2>
+                    <small>{agents.length}</small>
+                  </div>
+                  {roster()}
+                </section>
+                <section className="panel chat">
+                  {agent ? (
+                    <>
+                      <div className="panelhead">
+                        <div>
+                          <small>{t("conversation")}</small>
+                          <h2>{agent.name}</h2>
+                        </div>
+                        <button className="outline" onClick={() => edit(agent)}>
+                          <Settings2 size={15} />
+                          {t("configure")}
+                        </button>
+                      </div>
+                      <div className="messages">
+                        {!log.length ? (
+                          <div className="empty">
+                            <MessageSquare />
+                            <h3>{t("noTurns")}</h3>
+                            <p>
+                              {t(
+                                agent.connectionId
+                                  ? "noTurnsBody"
+                                  : "unconfigured",
+                              )}
+                            </p>
+                          </div>
+                        ) : (
+                          [...log].reverse().map((task) => (
+                            <article key={task.id}>
+                              <small>{t("you")}</small>
+                              <p>{task.prompt}</p>
+                              <small>
+                                {agent.name} · {t(task.run.state)}
+                              </small>
+                              <p>
+                                {task.run.answer ||
+                                  t(task.run.error ?? "noResult")}
+                              </p>
+                            </article>
+                          ))
+                        )}
+                      </div>
+                      <form className="composer" onSubmit={send}>
+                        <textarea
+                          aria-label={t("message")}
+                          placeholder={t("placeholder")}
+                          value={message}
+                          onChange={(e) => setMessage(e.target.value)}
+                          disabled={!agent.active}
+                        />
+                        <div>
+                          <small>{agent.model || t("unset")}</small>
+                          {active ? (
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={() =>
+                                void save(
+                                  "tasks/" + active.id + "/cancel",
+                                  "POST",
+                                ).catch((e) => setErr(errorMessage(e)))
+                              }
+                            >
+                              {t("cancelRun")}
+                            </button>
+                          ) : (
+                            <button
+                              className="primary"
+                              disabled={
+                                !agent.active || busy || !message.trim()
+                              }
+                            >
+                              <Send size={14} />
+                              {t("send")}
+                            </button>
+                          )}
+                        </div>
+                      </form>
+                    </>
+                  ) : (
+                    <div className="empty">{t("agentEmpty")}</div>
+                  )}
+                </section>
+              </div>
+            </>
+          )}
+          {tab === "agents" && (
+            <div className="cards">
+              {agents.map((a) => (
+                <section className="panel card" key={a.id}>
+                  <div className="flexline">
+                    <Avatar agent={a} />
+                    <Status state={a.active ? "available" : "paused"} />
+                  </div>
+                  <h2>{a.name}</h2>
+                  <p>{a.role}</p>
+                  <small>{a.model || t("unset")}</small>
+                  <footer>
+                    <button onClick={() => edit(a)}>{t("edit")}</button>
+                    <button
+                      onClick={() =>
+                        edit({ ...a, id: "", name: a.name + " " + t("copy") })
+                      }
+                    >
+                      {t("duplicate")}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(t("archiveConfirm")))
+                          void save("agents/" + a.id, "DELETE").catch((e) =>
+                            setErr(errorMessage(e)),
+                          );
+                      }}
+                    >
+                      {t("archive")}
+                    </button>
+                  </footer>
+                </section>
+              ))}
+            </div>
+          )}
+          {tab === "connections" && (
+            <div className="cards">
+              {!links.length && (
+                <div className="panel empty">
+                  <Network />
+                  <h2>{t("noConnections")}</h2>
+                  <p>{t("noConnectionsBody")}</p>
+                </div>
+              )}
+              {links.map((c) => (
+                <section className="panel card" key={c.id}>
+                  <Network />
+                  <h2>{c.name}</h2>
+                  <p>{providers.find((p) => p.id === c.provider)?.name}</p>
+                  <Status state={c.verifiedAt ? "verified" : "neverVerified"} />
+                  {c.verifiedModel && <small>{c.verifiedModel}</small>}
+                </section>
+              ))}
+            </div>
+          )}
+          {tab === "activity" && (
+            <section className="panel">
+              <div className="panelhead">
+                <h2>{t("runHistory")}</h2>
+              </div>
+              {tasks.length ? (
+                tasks.map((r) => (
+                  <article className="taskrow" key={r.id}>
+                    <Status state={r.run.state} />
+                    <div>
+                      <strong>{r.prompt}</strong>
+                      <small>
+                        {r.run.model} · {new Date(r.createdAt).toLocaleString()}
+                      </small>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <div className="empty">{t("noRuns")}</div>
+              )}
+            </section>
+          )}
+        </section>
+      </main>
+      {modal && (
+        <Editor
+          key={modal}
+          mode={modal}
+          agent={draft}
+          links={links}
+          providers={providers}
+          close={() => setModal(null)}
+          save={save}
+          switchToConnections={() => {
+            setTab("connections");
+            setModal("connection");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

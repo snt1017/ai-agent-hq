@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+command -v sbx >/dev/null || { echo 'Install the Docker Sandboxes CLI on this runner.' >&2; exit 1; }
+if [ "$(uname -s)" = Linux ] && [ ! -w /dev/kvm ]; then
+  echo 'The runner needs access to /dev/kvm.' >&2; exit 1
+fi
+name="hq-probe-$(openssl rand -hex 8)"
+# Every command targets one fresh local microVM; deployment code never uses this probe as a worker.
+trap 'sbx rm --force "$name" >/dev/null' EXIT
+trap 'exit 130' INT TERM
+sbx create shell --name "$name" --skills off --cpus 1 --memory 1g
+sbx exec "$name" docker info --format '{{.ServerVersion}}'
+echo 'Local sandbox creation and private Docker Engine check passed.'

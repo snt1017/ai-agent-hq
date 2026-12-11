@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+set -C
+docker compose exec -T postgres pg_dump -U hq -d hq -Fc > "${1:?Usage: scripts/backup NEW_FILE.dump}"

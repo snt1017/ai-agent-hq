@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+unset DATABASE_URL VALKEY_URL POSTGRES_PASSWORD ENCRYPTION_KEY SETUP_TOKEN MCP_READ_TOKEN MCP_WRITE_TOKEN COMPOSE_PROFILES COOKIE_SECURE OLLAMA_ALLOWED_ORIGINS
+export HQ_IMAGE=ai-hq-ci-app:local HQ_WEB_IMAGE=ai-hq-ci-web:local
+private=$(mktemp -d)
+project="aihq-check-$(basename "$private" | tr '[:upper:].' '[:lower:]-')"
+./scripts/setup "$private/env" >/dev/null
+compose() { docker compose --project-name "$project" --env-file "$private/env" -f compose.yaml -f compose.check.yaml "$@"; }
+cleanup() { compose down -v --remove-orphans >/dev/null; rm -f "$private/env"; rmdir "$private"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+compose config -q
+compose build api web checks
+compose run --rm --no-deps checks sh -ec 'pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:architecture && pnpm test'
+compose up -d --wait web worker mcp postgres valkey
+compose run --rm --no-deps checks pnpm exec tsx tests/browser.ts
+compose run --rm --no-deps checks pnpm exec tsx apps/mcp-server/smoke.ts
+compose stop worker
+compose run --rm --no-deps checks pnpm exec tsx tests/recovery.ts prepare
+compose restart postgres valkey api
+compose start worker
+compose run --rm --no-deps checks pnpm exec tsx tests/recovery.ts verify
+# Snapshots restore into a new database while the checked instance stays online.
+compose exec -T postgres sh -ec 'pg_dump -U hq -d hq -Fc > /tmp/hq.dump && createdb -U hq hq_restored && pg_restore -e -U hq -d hq_restored /tmp/hq.dump'
+# Switch to externally supplied endpoints. Both services were provisioned separately.
+password=$(sed -n 's/^POSTGRES_PASSWORD=//p' "$private/env")
+export DATABASE_URL="postgresql://hq:$password@db-endpoint:5432/hq_restored" VALKEY_URL=redis://queue-endpoint:6379/1
+compose run --rm --no-deps checks pnpm exec tsx tests/recovery.ts verify
+compose run --rm --no-deps migrate pnpm db:migrate
+compose run --rm --no-deps checks pnpm exec tsx tests/external-services.ts

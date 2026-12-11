@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+archive=${1:?Usage: scripts/restore FILE.dump EMPTY_DATABASE_NAME}
+database=${2:?Specify a new database name}
+case "$database" in *[!a-zA-Z0-9_]*|'') exit 2;; esac
+test -s "$archive"
+docker compose exec -T postgres createdb -U hq "$database"
+docker compose exec -T postgres pg_restore --single-transaction -U hq -d "$database" < "$archive"
