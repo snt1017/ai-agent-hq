@@ -25,3 +25,13 @@ Edit furniture, materials and character meshes in [model.ts](../apps/web/src/off
 We use Three.js so characters and furniture retain depth when the director rotates the room. The renderer loads in a separate browser chunk. When WebGL is unavailable, the view displays a rendered room overview and the same selectable agent names.
 
 Run `./scripts/check` to exercise selection, camera controls, multiple floors, mobile layout and the WebGL fallback in Chromium.
+
+## Movement and conversations
+
+Available agents play a handheld game. One player at a time walks through the aisles to the arcade on the veranda and returns to their desk. These breaks are local animations and make no model calls. A new task takes priority. Paused agents stay seated. With reduced motion enabled, characters hold still poses and the nameplates remain selectable.
+
+To let one agent ask another for help, configure and activate both agents. Open the first agent's conversation, choose the second under **May consult**, enter the task and send it. The default is **Work independently**. With a colleague selected, the first model decides whether to ask a question. It can ask once per task. The colleague receives the question with its own instructions, connection and model. Its answer goes back to the first agent for the final response. Both agents are reserved for the duration of the task. Expand **Consultation with …** in the conversation to read the recorded exchange.
+
+When the worker records a question, the initiating character visits the colleague's chair. Characters on separate floors gesture from their own desks. The speech indicator names the other participant. A completed exchange has a twenty-second visual replay so short calls can be seen. The tooltip then reads **Spoke with …**. Opening the office again uses the persisted timestamps. Failed, blocked and cancelled runs end the interaction.
+
+[Watch the arcade and a desk-side conversation in a staged office](images/office-motion.webp).

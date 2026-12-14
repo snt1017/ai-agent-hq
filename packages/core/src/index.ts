@@ -124,16 +124,20 @@ export interface TaskStore {
     agentId: string,
     prompt: string,
     requestId: string,
+    peerId?: string,
   ): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
 }
 export class TaskService {
   constructor(private store: TaskStore) {}
-  assign(agentId: string, prompt: string, requestId: string) {
+  assign(agentId: string, prompt: string, requestId: string, peerId?: string) {
+    if (peerId !== undefined && required(peerId) === required(agentId))
+      throw new Fault("invalid_colleague");
     return this.store.enqueue(
       required(agentId),
       required(prompt, "invalid_message", 32000),
       required(requestId, "invalid_request_id", 128),
+      peerId?.trim(),
     );
   }
   cancel(id: string) {

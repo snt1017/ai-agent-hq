@@ -40,3 +40,5 @@ The office browser test selects a 3D character, sends a message, reloads its his
 The customization check saves a logo and palette from a mobile viewport, fills a floor with twenty agents and opens the twenty-first agent on the next floor. Restart and backup-restore tests recover the saved workspace name and desk capacity.
 
 The browser suite checks the position of the workspace navigation and the active section across all five views at desktop and mobile widths.
+
+Office motion includes articulated walking, handheld games and a shared arcade. A director can authorize one optional text consultation per task. Chromium exercises the movement, the two-agent exchange and its replay after reload using the deterministic provider. The restart and restore checks verify the recorded reply. Live multi-provider consultation acceptance requires operator-configured models.

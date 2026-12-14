@@ -120,9 +120,15 @@ class Api {
     return history(agentId);
   }
   @Post("tasks") assign(
-    @Body() b: { agentId: string; prompt: string; requestId: string },
+    @Body()
+    b: {
+      agentId: string;
+      prompt: string;
+      requestId: string;
+      peerId?: string;
+    },
   ) {
-    return tasks.assign(b.agentId, b.prompt, b.requestId);
+    return tasks.assign(b.agentId, b.prompt, b.requestId, b.peerId);
   }
   @Post("tasks/:id/cancel") async cancel(@Param("id") id: string) {
     await tasks.cancel(id);

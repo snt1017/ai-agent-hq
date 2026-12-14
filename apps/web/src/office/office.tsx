@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Gamepad2,
+  MessageCircleMore,
   ChevronLeft,
   ChevronRight,
   Focus,
@@ -38,6 +40,42 @@ export function Office({
       current * settings.desks,
       (current + 1) * settings.desks,
     );
+  const [clock, tick] = useState(0);
+  const now = Date.now();
+  const chats = new Map(
+    agents
+      .filter(
+        (a) =>
+          a.conversation &&
+          (a.conversation.until === null || a.conversation.until > now),
+      )
+      .map((a) => [a.id, a.conversation!]),
+  );
+  const nextExpiry = Math.min(
+    ...Array.from(chats.values(), (c) => c.until ?? Infinity),
+  );
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = setTimeout(
+      () => tick(clock + 1),
+      Math.max(0, nextExpiry - Date.now()) + 1,
+    );
+    return () => clearTimeout(timer);
+  }, [nextExpiry, clock]);
+  function peerName(id: string) {
+    return agents.find((a) => a.id === chats.get(id)?.peerId)?.name;
+  }
+  function activity(a: Agent) {
+    const name = peerName(a.id);
+    return name
+      ? t(chats.get(a.id)?.until === null ? "talkingWith" : "spokeWith", {
+          name,
+        })
+      : t(a.officeState);
+  }
+  function description(a: Agent) {
+    return a.name + " · " + activity(a);
+  }
   const pick = useRef<(id: string) => void>(() => {});
   pick.current = (id) => {
     const agent = agents.find((candidate) => candidate.id === id);
@@ -63,7 +101,12 @@ export function Office({
   }, [settings]);
   useEffect(() => {
     view.current?.setResidents(
-      team.map((agent) => ({ id: agent.id, state: agent.officeState })),
+      team.map((agent) => ({
+        id: agent.id,
+        state: agent.officeState,
+        partner: chats.get(agent.id)?.peerId ?? null,
+        visiting: chats.get(agent.id)?.visiting ?? false,
+      })),
     );
   }, [team]);
   return (
@@ -142,10 +185,20 @@ export function Office({
               }}
               className="office-name"
               onClick={() => onSelect?.(a)}
-              aria-label={a.name + " · " + t(a.officeState)}
+              aria-label={description(a)}
+              title={description(a)}
             >
               <span className={"office-dot state-" + a.officeState} />
               {a.name}
+              {peerName(a.id) ? (
+                <MessageCircleMore
+                  className="speech-icon"
+                  aria-hidden
+                  size={15}
+                />
+              ) : (
+                <Gamepad2 className="game-icon" aria-hidden size={14} />
+              )}
             </button>
           ))}
         </div>
@@ -208,7 +261,7 @@ export function Office({
             <button key={a.id} onClick={() => onSelect?.(a)}>
               <span className={"office-dot state-" + a.officeState} />
               <strong>{a.name}</strong>
-              <span>{t(a.officeState)}</span>
+              <span>{activity(a)}</span>
               <ChevronRight size={14} />
             </button>
           ))}

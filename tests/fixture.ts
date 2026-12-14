@@ -9,8 +9,15 @@ export const fixture: Provider = {
   validate(c) {
     if (!c.prefix) throw new Fault("invalid_configuration");
   },
-  async *generate({ messages, config, signal }) {
+  async *generate({ instructions, messages, config, signal }) {
     signal.throwIfAborted();
+    if (
+      instructions.includes("Output exactly PASS") &&
+      messages.at(-1)?.content === "Answer independently"
+    ) {
+      yield { text: "PASS" };
+      return;
+    }
     yield { text: config.prefix + " " };
     yield { text: messages.at(-1)!.content };
     yield { inputTokens: 2, outputTokens: 3 };

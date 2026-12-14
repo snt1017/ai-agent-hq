@@ -280,10 +280,13 @@
     height: 35px;
   }
   .office-inspector {
-    top: auto;
-    bottom: 8px;
-    max-height: 78%;
-    right: 14px;
+    grid-area: 1/1;
+    position: relative;
+    align-self: end;
+    justify-self: center;
+    inset: auto;
+    margin-bottom: 18px;
+    max-height: clamp(280px, 48svh, 460px);
     width: calc(100% - 28px);
   }
   .office-inspector .messages {
@@ -401,5 +404,36 @@
   .office-page .heading .outline {
     padding: 8px;
     font-size: 12px;
+  }
+}
+
+.office-name .game-icon {
+  display: none;
+}
+.office-name:is([data-action="playing"], [data-action="arcade"]) .game-icon {
+  display: block;
+  color: #486d66;
+}
+.office-name .speech-icon {
+  color: #664973;
+}
+.office-name:has(.speech-icon) {
+  background: #f4edf6;
+  border-color: #c6adce;
+}
+
+.office-name[data-action="talking"][data-visitor="true"] {
+  transform: translate(-50%, calc(-100% - 23px));
+}
+@media (max-width: 640px) {
+  .office-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-stage > .office-map {
+    grid-area: 1/1;
+  }
+  .office-stage > .office-mobile-team {
+    grid-row: 2;
   }
 }

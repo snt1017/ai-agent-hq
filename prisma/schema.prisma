@@ -26,6 +26,7 @@ model Agent {
  active Boolean @default(true)
  archived Boolean @default(false)
  createdAt DateTime @default(now())
+ consultations Consultation[]
  tasks Task[]
 }
 model Task {
@@ -35,6 +36,7 @@ model Task {
  agentId String
  agent Agent @relation(fields:[agentId],references:[id])
  createdAt DateTime @default(now())
+ consultation Consultation?
  run Run?
  @@index([agentId,createdAt])
 }
@@ -76,4 +78,21 @@ model Session {
 model WorkspaceAppearance {
  id Int @id
  settings Json
+}
+
+model Consultation {
+ taskId String @id
+ task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
+ peerId String
+ peer Agent @relation(fields:[peerId],references:[id])
+ connectionId String
+ model String
+ instructions String
+ question String?
+ reply String?
+ startedAt DateTime?
+ answeredAt DateTime?
+ inputTokens Int?
+ outputTokens Int?
+ @@index([peerId])
 }

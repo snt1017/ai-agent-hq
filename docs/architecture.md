@@ -38,3 +38,5 @@ flowchart LR
 ## Interface stability
 
 The HTTP surface is under `/api/v1`. The initial data scope is one director and one workspace. Database migrations are append-only after release. Adapters normalize failures to a stable code and expose connection fields as data. The provider registry is the single discovery point shared by API and worker. See [Adding a provider](adding-a-provider.md) for a runnable example.
+
+An optional fourth argument to TaskService.assign and TaskStore.enqueue carries the permitted colleague ID. Existing independent assignments omit it. Stores supporting consultations must reserve both agent IDs in a consistent order, bind the peer to the request's idempotency check and snapshot its settings. The worker records the question and response on the parent task. WebSocket events trigger an office refresh when either is committed. The worker never follows a second consultation from the colleague.

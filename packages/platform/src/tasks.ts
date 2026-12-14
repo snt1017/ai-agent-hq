@@ -1,29 +1,57 @@
 import { Fault, TaskService, executionSnapshot } from "@ai-hq/core";
 import { db, event } from "./database";
 export const tasks = new TaskService({
-  async enqueue(agentId, prompt, requestId) {
+  async enqueue(agentId, prompt, requestId, peerId) {
     return db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "Agent" WHERE id=${agentId} FOR UPDATE`;
-      const existing = await tx.task.findUnique({ where: { requestId } });
+      const participants = peerId ? [agentId, peerId].sort() : [agentId];
+      for (const id of participants)
+        await tx.$queryRaw`SELECT id FROM "Agent" WHERE id=${id} FOR UPDATE`;
+      const existing = await tx.task.findUnique({
+        where: { requestId },
+        include: { consultation: { select: { peerId: true } } },
+      });
       if (existing) {
-        if (existing.agentId !== agentId || existing.prompt !== prompt)
+        if (
+          existing.agentId !== agentId ||
+          existing.prompt !== prompt ||
+          existing.consultation?.peerId !== peerId
+        )
           throw new Fault("request_conflict", 409);
         return { id: existing.id };
       }
-      const agent = await tx.agent.findUnique({
-        where: { id: agentId },
-        include: { connection: true },
-      });
-      const busy = await tx.run.findFirst({
-        where: { task: { agentId }, state: { in: ["queued", "running"] } },
-      });
-      const snapshot = executionSnapshot(agent, Boolean(busy));
+      const participant = async (id: string) => {
+        const agent = await tx.agent.findUnique({
+          where: { id },
+          include: { connection: true },
+        });
+        const busy = await tx.task.findFirst({
+          where: {
+            OR: [{ agentId: id }, { consultation: { peerId: id } }],
+            run: { state: { in: ["queued", "running"] } },
+          },
+          select: { id: true },
+        });
+        return executionSnapshot(agent, Boolean(busy));
+      };
+      const snapshot = await participant(agentId);
+      const peer = peerId ? await participant(peerId) : null;
       const task = await tx.task.create({
         data: {
           agentId,
           prompt,
           requestId,
           run: { create: snapshot },
+          consultation:
+            peer && peerId
+              ? {
+                  create: {
+                    peerId,
+                    connectionId: peer.connectionId,
+                    model: peer.model,
+                    instructions: peer.instructions,
+                  },
+                }
+              : undefined,
         },
       });
       await event(tx, task.id, "queued");
@@ -46,6 +74,13 @@ export const taskView = {
   agentId: true,
   prompt: true,
   createdAt: true,
+  consultation: {
+    select: {
+      peer: { select: { id: true, name: true } },
+      question: true,
+      reply: true,
+    },
+  },
   run: {
     select: {
       state: true,

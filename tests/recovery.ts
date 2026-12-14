@@ -2,6 +2,40 @@ import assert from "node:assert/strict";
 import { db, tasks, history, appearance } from "@ai-hq/platform";
 const agent = await db.agent.findFirstOrThrow({ where: { name: "Ada" } });
 if (process.argv[2] === "prepare") {
+  const vale = await db.agent.findFirstOrThrow({ where: { name: "Vale" } });
+  const sage = await db.agent.findFirstOrThrow({ where: { name: "Sage" } });
+  const reserved = await tasks.assign(
+    vale.id,
+    "Ask for feedback",
+    "consultation-retry",
+    sage.id,
+  );
+  assert.equal(
+    (
+      await tasks.assign(
+        vale.id,
+        "Ask for feedback",
+        "consultation-retry",
+        sage.id,
+      )
+    ).id,
+    reserved.id,
+  );
+  await assert.rejects(
+    tasks.assign(vale.id, "Ask for feedback", "consultation-retry"),
+    /request_conflict/,
+  );
+  await assert.rejects(
+    tasks.assign(sage.id, "Start more work", "peer-is-reserved"),
+    /agent_busy/,
+  );
+  await tasks.cancel(reserved.id);
+  const released = await tasks.assign(
+    sage.id,
+    "Available again",
+    "peer-is-released",
+  );
+  await tasks.cancel(released.id);
   const one = await tasks.assign(agent.id, "recover queued work", "recovery");
   const two = await tasks.assign(agent.id, "recover queued work", "recovery");
   assert.equal(one.id, two.id);
@@ -27,6 +61,13 @@ if (process.argv[2] === "prepare") {
     },
   });
 } else {
+  const exchange = await db.consultation.findFirstOrThrow({
+    where: { task: { agentId: agent.id }, reply: { not: null } },
+  });
+  assert.equal(
+    exchange.reply,
+    "Received Received Ask a colleague for a second opinion",
+  );
   const style = await appearance();
   assert.equal(style.desks, 20);
   assert.equal(style.brand, "Juniper Studio");

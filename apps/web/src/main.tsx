@@ -181,6 +181,7 @@ function Workspace({
     [err, setErr] = useState(""),
     [online, setOnline] = useState(false),
     [log, setLog] = useState<Task[]>([]),
+    [allowedPeer, setAllowedPeer] = useState({ agentId: "", peerId: "" }),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const [customizing, setCustomizing] = useState(false);
@@ -196,6 +197,7 @@ function Workspace({
   }, [inspecting]);
   const submission = useRef<{
     agentId: string;
+    peerId?: string;
     prompt: string;
     requestId: string;
   } | null>(null);
@@ -271,6 +273,18 @@ function Workspace({
   }, [refresh]);
   const agent = agents.find((a) => a.id === selected);
   const active = log.find((r) => ["running", "queued"].includes(r.run.state));
+  const peers = agents.filter(
+    (a) =>
+      a.id !== selected &&
+      a.active &&
+      a.connectionId &&
+      !["running", "queued", "reserved"].includes(a.officeState),
+  );
+  const peerId =
+    allowedPeer.agentId === selected &&
+    peers.some((a) => a.id === allowedPeer.peerId)
+      ? allowedPeer.peerId
+      : undefined;
   const nav = {
     office: Building2,
     desk: LayoutDashboard,
@@ -297,11 +311,13 @@ function Workspace({
     try {
       if (
         submission.current?.agentId !== agent.id ||
-        submission.current.prompt !== message
+        submission.current.prompt !== message ||
+        submission.current.peerId !== peerId
       ) {
         submission.current = {
           agentId: agent.id,
           prompt: message,
+          peerId,
           requestId: Array.from(
             crypto.getRandomValues(new Uint8Array(16)),
             (n) => n.toString(16).padStart(2, "0"),
@@ -311,6 +327,7 @@ function Workspace({
       await api("tasks", "POST", submission.current);
       submission.current = null;
       setMessage("");
+      setAllowedPeer({ agentId: "", peerId: "" });
       await refresh();
     } catch (e) {
       setErr(errorMessage(e));
@@ -371,12 +388,42 @@ function Workspace({
                   <small>
                     {agent.name} · {t(task.run.state)}
                   </small>
+                  {task.consultation?.question && (
+                    <details className="consultation">
+                      <summary>
+                        {t("consulted", { name: task.consultation.peer.name })}
+                      </summary>
+                      <p>{task.consultation.question}</p>
+                      <p>{task.consultation.reply ?? t(task.run.state)}</p>
+                    </details>
+                  )}
                   <p>{task.run.answer || t(task.run.error ?? "noResult")}</p>
                 </article>
               ))
             )}
           </div>
           <form className="composer" onSubmit={send}>
+            {peers.length > 0 && agent.active && (
+              <label>
+                {t("allowedColleague")}
+                <select
+                  value={peerId ?? ""}
+                  onChange={(e) =>
+                    setAllowedPeer({
+                      agentId: selected,
+                      peerId: e.target.value,
+                    })
+                  }
+                >
+                  <option value="">{t("workAlone")}</option>
+                  {peers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <textarea
               aria-label={t("message")}
               placeholder={t("placeholder")}

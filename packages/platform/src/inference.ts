@@ -1,12 +1,20 @@
 import { Fault, translateFailure, type Message } from "@ai-hq/core";
+import { consult } from "./consultations";
 import { db, event } from "./database";
-import { taskView } from "./tasks";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
-    include: { task: true },
+    include: {
+      task: {
+        include: {
+          consultation: {
+            include: { peer: { select: { name: true, role: true } } },
+          },
+        },
+      },
+    },
   });
   const claimed = await db.$transaction(async (tx) => {
     const c = await tx.run.updateMany({
@@ -40,7 +48,7 @@ export async function runTask(runId: string) {
         createdAt: { lt: run.task.createdAt },
         run: { state: "completed", connectionId: conn.id },
       },
-      select: taskView,
+      select: { prompt: true, run: { select: { answer: true } } },
       orderBy: { createdAt: "desc" },
       take: 25,
     });
@@ -68,21 +76,32 @@ export async function runTask(runId: string) {
         await event(tx, run.taskId, "message_delta", { text: delta });
       });
     }
-    for await (const chunk of registry.get(run.provider).generate({
+    const provider = registry.get(run.provider);
+    const input = {
       config: unseal(conn.encrypted),
       model: run.model,
       instructions: run.instructions,
       messages,
       signal,
-    })) {
+    };
+    const peer = run.task.consultation;
+    const decision = peer ? await consult(peer, provider, input) : undefined;
+    if (decision) {
+      messages.push(...decision.messages);
+      inputTokens = decision.inputTokens;
+      outputTokens = decision.outputTokens;
+    }
+    for await (const chunk of provider.generate(input)) {
       if ("text" in chunk) {
         answer += chunk.text;
         buffer += chunk.text;
         if (answer.length > 1000000) throw new Fault("output_limit");
         if (Date.now() - lastFlush > 150) await flush();
       } else {
-        inputTokens = chunk.inputTokens;
-        outputTokens = chunk.outputTokens;
+        if (chunk.inputTokens !== undefined)
+          inputTokens = (decision?.inputTokens ?? 0) + chunk.inputTokens;
+        if (chunk.outputTokens !== undefined)
+          outputTokens = (decision?.outputTokens ?? 0) + chunk.outputTokens;
       }
     }
     await flush();

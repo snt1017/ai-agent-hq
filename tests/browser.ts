@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto(process.env.WEB_URL ?? "http://web:8080");
   await page.getByLabel("Setup token").fill(process.env.SETUP_TOKEN!);
@@ -78,6 +78,16 @@ try {
   });
   const stage = page.locator(".office-world canvas");
   await expect(stage).toBeVisible();
+  await expect(label).toHaveAttribute("data-action", "playing");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(label).toHaveAttribute("data-action", "walking", {
+    timeout: 20000,
+  });
+  await expect(label).toHaveAttribute("data-action", "arcade", {
+    timeout: 25000,
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(label).toHaveAttribute("data-action", "playing");
   const initial = await label.boundingBox();
   assert.ok(initial);
   await page.getByRole("button", { name: "Rotate right" }).click();
@@ -303,6 +313,50 @@ try {
   await expect(form.getByLabel("Desks per floor")).toHaveValue("4");
   await form.getByRole("button", { name: "Close" }).click();
   await expect(custom.locator(".capacity-note")).toContainText("20 desks");
+  await custom.getByRole("button", { name: "Previous floor" }).click();
+  await custom
+    .getByRole("button", { name: "Ada Available", exact: true })
+    .click();
+  await custom.getByLabel("May consult").selectOption({ label: "Vale" });
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Ask a colleague for a second opinion");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    custom.getByText("Consultation with Vale", { exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  const speaker = custom.getByRole("button", {
+    name: "Ada · Spoke with Vale",
+    exact: true,
+  });
+  await expect(speaker).toBeAttached();
+  await custom.locator(".office-world canvas").scrollIntoViewIfNeeded();
+  await expect(speaker).toHaveAttribute("data-action", "talking");
+  await custom.reload();
+  await expect(speaker).toBeAttached();
+  await custom.locator(".office-world canvas").scrollIntoViewIfNeeded();
+  await expect(speaker).toHaveAttribute("data-action", "talking");
+  await custom
+    .getByRole("button", { name: "Ada Spoke with Vale", exact: true })
+    .click();
+  await custom.getByText("Consultation with Vale", { exact: true }).click();
+  await expect(
+    custom.getByText("Received Received Ask a colleague for a second opinion", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await custom.getByLabel("May consult").selectOption({ label: "Vale" });
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Answer independently");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    custom.getByText("Received Answer independently", { exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  const independent = custom
+    .locator(".messages article")
+    .filter({ has: custom.getByText("Answer independently", { exact: true }) });
+  await expect(independent.locator("details")).toHaveCount(0);
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

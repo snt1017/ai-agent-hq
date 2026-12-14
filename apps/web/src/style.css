@@ -653,3 +653,13 @@ form label {
 .workspace-bar .brand {
   max-width: min(240px, 65vw);
 }
+.consultation {
+  margin: 7px 0;
+  padding: 7px 10px;
+  border-left: 2px solid #baa3c4;
+  font-size: 13px;
+}
+.consultation summary {
+  cursor: pointer;
+  font-weight: 600;
+}

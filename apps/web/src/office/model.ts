@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import type { Appearance } from "@ai-hq/core";
-import { floorPlan } from "./layout";
+import { arcadeHeading, floorPlan } from "./layout";
 
 type Parent = THREE.Object3D;
 type Body = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -511,6 +511,27 @@ export function officeModel(settings: Appearance, invalidate: () => void) {
   plant(room, 6.52, 0.8, 1.42, cream);
   plant(room, -6.2, -4.2, 1.18, "#c09d6d");
   plant(room, -0.1, -4.14, 0.76, cream);
+  // A tabletop arcade on the veranda, facing the central walkway.
+  const arcade = group(room, -1.59, 0.13, 3.3 + south, arcadeHeading);
+  box(arcade, pine, 0, 0.52, 0, 0.93, 1.04, 0.69);
+  box(arcade, oak, 0, 1.02, -0.14, 1.04, 0.13, 0.86);
+  box(arcade, "#283f48", 0, 1.39, 0.12, 0.94, 0.7, 0.3);
+  box(arcade, "#86b3af", 0, 1.4, -0.039, 0.76, 0.48, 0.018);
+  for (let i = 0; i < 7; i++)
+    box(
+      arcade,
+      cream,
+      -0.29 + i * 0.095,
+      1.54 - (i % 3) * 0.055,
+      -0.055,
+      0.065,
+      0.04,
+      0.02,
+    );
+  box(arcade, "#d99261", 0, 1.78, 0.08, 1.02, 0.14, 0.4);
+  tube(arcade, dark, -0.22, 1.14, -0.3, 0.024, 0.15);
+  ball(arcade, "#cc6656", -0.22, 1.24, -0.3, 0.057, 0.057, 0.057);
+  tube(arcade, brass, 0.22, 1.11, -0.32, 0.056, 0.038);
   // Batch the fixed furnishings by material; avatars remain individually animated.
   room.updateMatrixWorld(true);
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -554,24 +575,18 @@ export function officeModel(settings: Appearance, invalidate: () => void) {
     ball(head, skin, 0, 0.02, 0, 0.315, 0.34, 0.285);
     ball(head, locks, 0, 0.215, -0.045, 0.322, 0.207, 0.286);
     ball(head, locks, -0.19, 0.132, 0.128, 0.131, 0.16, 0.135);
+    const hips: THREE.Group[] = [],
+      knees: THREE.Group[] = [];
     for (const side of [-1, 1]) {
       ball(head, skin, side * 0.303, 0.014, 0, 0.067, 0.095, 0.063);
       ball(head, "#3d3533", side * 0.118, 0.053, 0.256, 0.031, 0.042, 0.026);
-      rod(
-        body,
-        "#414e5b",
-        [side * 0.138, 0.03, 0.01],
-        [side * 0.17, -0.06, 0.31],
-        0.113,
-      );
-      rod(
-        body,
-        "#414e5b",
-        [side * 0.17, -0.06, 0.31],
-        [side * 0.17, -0.35, 0.31],
-        0.095,
-      );
-      ball(body, "#dfd7b9", side * 0.17, -0.41, 0.374, 0.11, 0.093, 0.17);
+      const hip = group(body, side * 0.15, 0.03, 0.01);
+      hips.push(hip);
+      rod(hip, "#414e5b", [0, 0, 0], [0, -0.31, 0], 0.113);
+      const knee = group(hip, 0, -0.31, 0);
+      knees.push(knee);
+      rod(knee, "#414e5b", [0, 0, 0], [0, -0.31, 0], 0.095);
+      ball(knee, "#dfd7b9", 0, -0.32, 0.055, 0.11, 0.093, 0.17);
     }
     ball(head, skin, 0, -0.016, 0.279, 0.061, 0.073, 0.062);
     if (slot === 0) {
@@ -613,12 +628,26 @@ export function officeModel(settings: Appearance, invalidate: () => void) {
       ball(arm, skin, side * 0.055, -0.15, 0.37, 0.086, 0.084, 0.09);
       return arm;
     });
+    const game = group(body, 0, 0.42, 0.38);
+    box(game, "#714e69", 0, 0, 0, 0.46, 0.21, 0.09);
+    box(game, "#90cbb6", 0, 0.012, -0.052, 0.27, 0.14, 0.014);
+    ball(game, brass, 0.18, 0.018, -0.05, 0.027, 0.027, 0.018);
+    game.visible = false;
+    const speech = group(root, 0, 1.94, 0);
+    ball(speech, "#fff4cf", 0.48, 0, 0, 0.29, 0.145, 0.052);
+    ball(speech, "#fff4cf", 0.29, -0.095, 0, 0.083, 0.074, 0.036);
+    for (const x of [0.36, 0.48, 0.6])
+      ball(speech, dark, x, 0, 0.052, 0.026, 0.028, 0.015);
+    speech.visible = false;
     return {
+      speech,
+      game,
+      hips,
+      knees,
       root,
       body,
       head,
       arms,
-      anchor: new THREE.Vector3(x + 0.45, 2.16, z - 0.63),
     };
   }
   return {

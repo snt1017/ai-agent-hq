@@ -11,3 +11,6 @@ export function floorPlan(count: number) {
   }));
   return { seats, columns, west, south };
 }
+
+// The arcade faces the walkway so its screen and the player remain visible.
+export const arcadeHeading = -2.15;

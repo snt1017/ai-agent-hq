@@ -38,24 +38,77 @@ export async function agents() {
     where: { archived: false },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: {
+      consultations: {
+        where: { task: { run: { state: { in: ["queued", "running"] } } } },
+        take: 1,
+        select: { taskId: true },
+      },
       tasks: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 1,
-        select: { run: { select: { state: true } } },
+        select: { id: true, createdAt: true, run: { select: { state: true } } },
       },
     },
   });
-  return rows.map(({ tasks, ...agent }) => {
+  const recent = await db.consultation.findMany({
+    where: {
+      startedAt: { not: null },
+      task: { run: { state: { in: ["running", "completed"] } } },
+      OR: [
+        { answeredAt: null },
+        { answeredAt: { gt: new Date(Date.now() - 20000) } },
+      ],
+    },
+    select: {
+      task: { select: { id: true, agentId: true } },
+      peerId: true,
+      answeredAt: true,
+    },
+    orderBy: { startedAt: "desc" },
+  });
+  const conversations = new Map<
+    string,
+    { peerId: string; visiting: boolean; until: number | null }
+  >();
+  const directory = new Map(rows.map((a) => [a.id, a]));
+  for (const c of recent) {
+    const sender = c.task.agentId;
+    const interrupted = [sender, c.peerId].some((id) => {
+      const a = directory.get(id);
+      if (!a?.active) return true;
+      const reservation = a.consultations[0];
+      const task = a.tasks[0];
+      return (
+        (reservation && reservation.taskId !== c.task.id) ||
+        (task &&
+          task.id !== c.task.id &&
+          (["queued", "running"].includes(task.run?.state ?? "") ||
+            (c.answeredAt && task.createdAt > c.answeredAt)))
+      );
+    });
+    if (interrupted) continue;
+    if (conversations.has(sender) || conversations.has(c.peerId)) continue;
+    const until = c.answeredAt ? c.answeredAt.getTime() + 20000 : null;
+    conversations.set(sender, { peerId: c.peerId, visiting: true, until });
+    conversations.set(c.peerId, { peerId: sender, visiting: false, until });
+  }
+  return rows.map(({ tasks, consultations, ...agent }) => {
     const state = tasks[0]?.run?.state;
     const officeState =
       state === "running" || state === "queued"
         ? state
-        : !agent.active
-          ? "paused"
-          : state === "failed" || state === "blocked"
-            ? state
-            : "available";
-    return { ...agent, officeState };
+        : consultations.length
+          ? "reserved"
+          : !agent.active
+            ? "paused"
+            : state === "failed" || state === "blocked"
+              ? state
+              : "available";
+    return {
+      ...agent,
+      officeState,
+      conversation: conversations.get(agent.id) ?? null,
+    };
   });
 }
 export interface AgentInput {

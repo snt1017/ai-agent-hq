@@ -8,7 +8,13 @@ export type Agent = {
   model: string;
   connectionId: string | null;
   active: boolean;
+  conversation: {
+    peerId: string;
+    visiting: boolean;
+    until: number | null;
+  } | null;
   officeState:
+    | "reserved"
     | "available"
     | "running"
     | "queued"
@@ -33,6 +39,11 @@ export type Task = {
   id: string;
   agentId: string;
   prompt: string;
+  consultation: {
+    peer: { id: string; name: string };
+    question: string | null;
+    reply: string | null;
+  } | null;
   createdAt: string;
   run: {
     answer: string;
