@@ -4,7 +4,7 @@ import {
   type Message,
   type Provider,
 } from "@ai-hq/core";
-import type { Consultation } from "@prisma/client";
+import type { Consultation, Prisma } from "@prisma/client";
 import { db, event } from "./database";
 import { registry } from "./registry";
 import { unseal } from "./secrets";
@@ -45,63 +45,175 @@ export async function consult(
     },
     8000,
   );
-  const messages: Message[] = [];
-  if (decision.text !== "PASS") {
-    async function record(
-      kind: string,
-      data:
-        | { question: string; startedAt: Date }
-        | {
-            reply: string;
-            answeredAt: Date;
-            inputTokens: number | undefined;
-            outputTokens: number | undefined;
-          },
-    ) {
-      await db.$transaction(async (tx) => {
-        const lock = await tx.run.updateMany({
-          where: { taskId: peer.taskId, state: "running" },
-          data: { heartbeat: new Date() },
-        });
-        if (!lock.count) throw new Fault("run_interrupted");
-        await tx.consultation.update({ where: { taskId: peer.taskId }, data });
-        await event(tx, peer.taskId, kind, { peerId: peer.peerId });
+  const messages =
+    decision.text === "PASS"
+      ? []
+      : await exchange(peer, decision.text, input.signal);
+  return {
+    messages,
+    inputTokens: decision.inputTokens,
+    outputTokens: decision.outputTokens,
+  };
+}
+
+async function exchange(
+  peer: Consultation,
+  question: string,
+  signal: AbortSignal,
+): Promise<Message[]> {
+  async function record(
+    kind: string,
+    data:
+      | { question: string; startedAt: Date }
+      | {
+          reply: string;
+          answeredAt: Date;
+          inputTokens: number | undefined;
+          outputTokens: number | undefined;
+        },
+  ) {
+    await db.$transaction(async (tx) => {
+      const lock = await tx.run.updateMany({
+        where: { taskId: peer.taskId, state: "running" },
+        data: { heartbeat: new Date() },
       });
-    }
-    await record("consultation_started", {
-      question: decision.text,
-      startedAt: new Date(),
+      if (!lock.count) throw new Fault("run_interrupted");
+      await tx.consultation.update({ where: { taskId: peer.taskId }, data });
+      await event(tx, peer.taskId, kind, { peerId: peer.peerId });
     });
-    const conn = await db.connection.findUniqueOrThrow({
-      where: { id: peer.connectionId },
+  }
+  await record("consultation_started", {
+    question,
+    startedAt: new Date(),
+  });
+  const conn = await db.connection.findUniqueOrThrow({
+    where: { id: peer.connectionId },
+  });
+  const reply = await collect(
+    registry.get(conn.provider),
+    {
+      config: unseal(conn.encrypted),
+      model: peer.model,
+      instructions: peer.instructions,
+      messages: [{ role: "user", content: question }],
+      signal,
+    },
+    32000,
+  );
+  await record("consultation_answered", {
+    reply: reply.text,
+    answeredAt: new Date(),
+    inputTokens: reply.inputTokens,
+    outputTokens: reply.outputTokens,
+  });
+  return [
+    { role: "assistant", content: question },
+    {
+      role: "user",
+      content:
+        "Colleague's reply:\n" +
+        reply.text +
+        "\nUse this feedback to answer the director's original request.",
+    },
+  ];
+}
+
+type Candidate = { id: string; name: string; role: string };
+
+function availableColleagues(agentId: string): Prisma.AgentWhereInput {
+  const activeRun = { state: { in: ["queued", "running"] } };
+  return {
+    id: { not: agentId },
+    active: true,
+    archived: false,
+    connectionId: { not: null },
+    model: { not: "" },
+    tasks: { none: { run: activeRun } },
+    consultations: { none: { task: { run: activeRun } } },
+  };
+}
+
+function parseChoice(text: string, candidates: Candidate[]) {
+  let value: unknown;
+  try {
+    const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
+    value = JSON.parse(fenced?.[1] ?? text);
+  } catch {
+    return;
+  }
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("peerId" in value) ||
+    !("question" in value) ||
+    typeof value.question !== "string"
+  )
+    return;
+  const candidate = candidates.find((p) => p.id === value.peerId);
+  const question = value.question.trim();
+  if (candidate && question && question.length <= 8000)
+    return { candidate, question };
+}
+
+export async function chooseColleague(
+  task: { id: string; agentId: string; agent: { name: string; role: string } },
+  provider: Provider,
+  input: Generation,
+) {
+  const available = availableColleagues(task.agentId);
+  const candidates = await db.agent.findMany({
+    where: available,
+    select: { id: true, name: true, role: true },
+    orderBy: { id: "asc" },
+  });
+  if (!candidates.length) return;
+  const decision = await collect(
+    provider,
+    {
+      ...input,
+      instructions: [
+        input.instructions,
+        "Choose a colleague only if their role can materially help with the current task. You may work independently.",
+        'Return PASS to work alone, or {"peerId":"exact ID from directory","question":"one self-contained question"}. Only the question is sent to the chosen colleague.',
+        "Your profile: " + JSON.stringify(task.agent),
+        "Colleague directory: " + JSON.stringify(candidates),
+      ].join("\n"),
+    },
+    12000,
+  );
+  const choice = parseChoice(decision.text, candidates);
+  const messages: Message[] = [];
+  if (choice) {
+    const { candidate, question } = choice;
+    // Enqueue uses the same agent lock. Recheck availability after the model call.
+    const peer = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Agent" WHERE id=${candidate.id} FOR UPDATE`;
+      const current = await tx.agent.findFirst({
+        where: {
+          AND: [
+            available,
+            { id: candidate.id, name: candidate.name, role: candidate.role },
+          ],
+        },
+        select: { connectionId: true, model: true, instructions: true },
+      });
+      if (!current?.connectionId || !current.model.trim()) return;
+      const active = await tx.run.updateMany({
+        where: { taskId: task.id, state: "running" },
+        data: { heartbeat: new Date() },
+      });
+      if (!active.count) throw new Fault("run_interrupted");
+      return tx.consultation.create({
+        data: {
+          taskId: task.id,
+          peerId: candidate.id,
+          model: current.model,
+          connectionId: current.connectionId,
+          instructions: current.instructions,
+        },
+      });
     });
-    const reply = await collect(
-      registry.get(conn.provider),
-      {
-        config: unseal(conn.encrypted),
-        model: peer.model,
-        instructions: peer.instructions,
-        messages: [{ role: "user", content: decision.text }],
-        signal: input.signal,
-      },
-      32000,
-    );
-    await record("consultation_answered", {
-      reply: reply.text,
-      answeredAt: new Date(),
-      inputTokens: reply.inputTokens,
-      outputTokens: reply.outputTokens,
-    });
-    messages.push(
-      { role: "assistant", content: decision.text },
-      {
-        role: "user",
-        content:
-          "Colleague's reply:\n" +
-          reply.text +
-          "\nUse this feedback to answer the director's original request.",
-      },
-    );
+    if (peer) messages.push(...(await exchange(peer, question, input.signal)));
   }
   return {
     messages,

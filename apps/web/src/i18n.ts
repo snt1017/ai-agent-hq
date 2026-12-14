@@ -22,6 +22,7 @@ export const en = {
   reserved: "On standby",
   talkingWith: "Talking with {{name}}",
   consulted: "Consultation with {{name}}",
+  chooseByRole: "Choose automatically by role",
   allowedColleague: "May consult",
   workAlone: "Work independently",
   invalid_colleague: "Choose a different colleague.",

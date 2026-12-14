@@ -160,7 +160,7 @@ try {
     const response = await page.request.post(origin + "/api/v1/agents", {
       data: {
         name,
-        role: "Designer",
+        role: name === "Vale" ? "Accessibility reviewer" : "Designer",
         instructions: "Assist the director",
         connectionId: rows[0].id,
         model: "contract-model",
@@ -317,10 +317,10 @@ try {
   await custom
     .getByRole("button", { name: "Ada Available", exact: true })
     .click();
-  await custom.getByLabel("May consult").selectOption({ label: "Vale" });
+  await expect(custom.getByLabel("May consult")).toHaveValue("");
   await custom
     .getByLabel("Message", { exact: true })
-    .fill("Ask a colleague for a second opinion");
+    .fill("Review the accessibility of this form");
   await custom.getByRole("button", { name: "Send message" }).click();
   await expect(
     custom.getByText("Consultation with Vale", { exact: true }),
@@ -329,7 +329,7 @@ try {
     name: "Ada · Spoke with Vale",
     exact: true,
   });
-  await expect(speaker).toBeAttached();
+  await expect(speaker).toHaveAttribute("title", /Accessibility reviewer/);
   await custom.locator(".office-world canvas").scrollIntoViewIfNeeded();
   await expect(speaker).toHaveAttribute("data-action", "talking");
   await custom.reload();
@@ -341,11 +341,14 @@ try {
     .click();
   await custom.getByText("Consultation with Vale", { exact: true }).click();
   await expect(
-    custom.getByText("Received Received Ask a colleague for a second opinion", {
-      exact: true,
-    }),
+    custom.getByText(
+      "Received Which accessibility checks apply to this form?",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
-  await custom.getByLabel("May consult").selectOption({ label: "Vale" });
+  await expect(custom.getByLabel("May consult")).toHaveValue("");
   await custom
     .getByLabel("Message", { exact: true })
     .fill("Answer independently");

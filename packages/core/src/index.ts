@@ -125,12 +125,25 @@ export interface TaskStore {
     prompt: string,
     requestId: string,
     peerId?: string,
+    autoConsult?: boolean,
   ): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
 }
 export class TaskService {
   constructor(private store: TaskStore) {}
-  assign(agentId: string, prompt: string, requestId: string, peerId?: string) {
+  assign(
+    agentId: string,
+    prompt: string,
+    requestId: string,
+    peerId?: string,
+    autoConsult?: boolean,
+  ) {
+    if (
+      autoConsult !== undefined &&
+      (typeof autoConsult !== "boolean" ||
+        (autoConsult && peerId !== undefined))
+    )
+      throw new Fault("invalid_colleague");
     if (peerId !== undefined && required(peerId) === required(agentId))
       throw new Fault("invalid_colleague");
     return this.store.enqueue(
@@ -138,6 +151,7 @@ export class TaskService {
       required(prompt, "invalid_message", 32000),
       required(requestId, "invalid_request_id", 128),
       peerId?.trim(),
+      autoConsult ?? peerId === undefined,
     );
   }
   cancel(id: string) {

@@ -186,7 +186,13 @@ export function Office({
               className="office-name"
               onClick={() => onSelect?.(a)}
               aria-label={description(a)}
-              title={description(a)}
+              title={[
+                description(a),
+                agents.find((peer) => peer.id === chats.get(a.id)?.peerId)
+                  ?.role,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <span className={"office-dot state-" + a.officeState} />
               {a.name}

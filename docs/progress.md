@@ -42,3 +42,5 @@ The customization check saves a logo and palette from a mobile viewport, fills a
 The browser suite checks the position of the workspace navigation and the active section across all five views at desktop and mobile widths.
 
 Office motion includes articulated walking, handheld games and a shared arcade. A director can authorize one optional text consultation per task. Chromium exercises the movement, the two-agent exchange and its replay after reload using the deterministic provider. The restart and restore checks verify the recorded reply. Live multi-provider consultation acceptance requires operator-configured models.
+
+Automatic consultation uses the task and configured roles to choose one available colleague. The deterministic browser scenario assigns an accessibility review among multiple roles, verifies the peer and the office replay after reload, then exercises an independent answer. Live model routing quality depends on the selected provider and model.

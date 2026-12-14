@@ -1,5 +1,5 @@
 import { Fault, translateFailure, type Message } from "@ai-hq/core";
-import { consult } from "./consultations";
+import { consult, chooseColleague } from "./consultations";
 import { db, event } from "./database";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
@@ -9,6 +9,7 @@ export async function runTask(runId: string) {
     include: {
       task: {
         include: {
+          agent: { select: { name: true, role: true } },
           consultation: {
             include: { peer: { select: { name: true, role: true } } },
           },
@@ -85,7 +86,11 @@ export async function runTask(runId: string) {
       signal,
     };
     const peer = run.task.consultation;
-    const decision = peer ? await consult(peer, provider, input) : undefined;
+    const decision = peer
+      ? await consult(peer, provider, input)
+      : run.task.autoConsult
+        ? await chooseColleague(run.task, provider, input)
+        : undefined;
     if (decision) {
       messages.push(...decision.messages);
       inputTokens = decision.inputTokens;

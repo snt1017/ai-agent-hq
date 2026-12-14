@@ -198,6 +198,7 @@ function Workspace({
   const submission = useRef<{
     agentId: string;
     peerId?: string;
+    autoConsult: boolean;
     prompt: string;
     requestId: string;
   } | null>(null);
@@ -280,11 +281,9 @@ function Workspace({
       a.connectionId &&
       !["running", "queued", "reserved"].includes(a.officeState),
   );
-  const peerId =
-    allowedPeer.agentId === selected &&
-    peers.some((a) => a.id === allowedPeer.peerId)
-      ? allowedPeer.peerId
-      : undefined;
+  const choice = allowedPeer.agentId === selected ? allowedPeer.peerId : "";
+  const peerId = choice && choice !== "independent" ? choice : undefined;
+  const autoConsult = choice === "";
   const nav = {
     office: Building2,
     desk: LayoutDashboard,
@@ -312,12 +311,14 @@ function Workspace({
       if (
         submission.current?.agentId !== agent.id ||
         submission.current.prompt !== message ||
-        submission.current.peerId !== peerId
+        submission.current.peerId !== peerId ||
+        submission.current.autoConsult !== autoConsult
       ) {
         submission.current = {
           agentId: agent.id,
           prompt: message,
           peerId,
+          autoConsult,
           requestId: Array.from(
             crypto.getRandomValues(new Uint8Array(16)),
             (n) => n.toString(16).padStart(2, "0"),
@@ -403,11 +404,11 @@ function Workspace({
             )}
           </div>
           <form className="composer" onSubmit={send}>
-            {peers.length > 0 && agent.active && (
+            {agent.active && (
               <label>
                 {t("allowedColleague")}
                 <select
-                  value={peerId ?? ""}
+                  value={choice}
                   onChange={(e) =>
                     setAllowedPeer({
                       agentId: selected,
@@ -415,7 +416,13 @@ function Workspace({
                     })
                   }
                 >
-                  <option value="">{t("workAlone")}</option>
+                  <option value="">{t("chooseByRole")}</option>
+                  <option value="independent">{t("workAlone")}</option>
+                  {peerId && !peers.some((p) => p.id === peerId) && (
+                    <option disabled value={peerId}>
+                      {t("agent_busy")}
+                    </option>
+                  )}
                   {peers.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}

@@ -1,7 +1,13 @@
 import { Fault, TaskService, executionSnapshot } from "@ai-hq/core";
 import { db, event } from "./database";
 export const tasks = new TaskService({
-  async enqueue(agentId, prompt, requestId, peerId) {
+  async enqueue(
+    agentId,
+    prompt,
+    requestId,
+    peerId,
+    autoConsult = peerId === undefined,
+  ) {
     return db.$transaction(async (tx) => {
       const participants = peerId ? [agentId, peerId].sort() : [agentId];
       for (const id of participants)
@@ -14,7 +20,9 @@ export const tasks = new TaskService({
         if (
           existing.agentId !== agentId ||
           existing.prompt !== prompt ||
-          existing.consultation?.peerId !== peerId
+          (existing.autoConsult !== null &&
+            existing.autoConsult !== autoConsult) ||
+          (!existing.autoConsult && existing.consultation?.peerId !== peerId)
         )
           throw new Fault("request_conflict", 409);
         return { id: existing.id };
@@ -39,6 +47,7 @@ export const tasks = new TaskService({
         data: {
           agentId,
           prompt,
+          autoConsult,
           requestId,
           run: { create: snapshot },
           consultation:

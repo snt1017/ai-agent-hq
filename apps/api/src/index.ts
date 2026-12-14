@@ -126,9 +126,16 @@ class Api {
       prompt: string;
       requestId: string;
       peerId?: string;
+      autoConsult?: boolean;
     },
   ) {
-    return tasks.assign(b.agentId, b.prompt, b.requestId, b.peerId);
+    return tasks.assign(
+      b.agentId,
+      b.prompt,
+      b.requestId,
+      b.peerId,
+      b.autoConsult,
+    );
   }
   @Post("tasks/:id/cancel") async cancel(@Param("id") id: string) {
     await tasks.cancel(id);

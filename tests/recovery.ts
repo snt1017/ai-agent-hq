@@ -66,7 +66,34 @@ if (process.argv[2] === "prepare") {
   });
   assert.equal(
     exchange.reply,
-    "Received Received Ask a colleague for a second opinion",
+    "Received Which accessibility checks apply to this form?",
+  );
+  const original = await db.task.findUniqueOrThrow({
+    where: { id: exchange.taskId },
+  });
+  assert.equal(original.autoConsult, true);
+  assert.equal(
+    (await tasks.assign(agent.id, original.prompt, original.requestId)).id,
+    original.id,
+  );
+  await assert.rejects(
+    tasks.assign(
+      agent.id,
+      original.prompt,
+      original.requestId,
+      exchange.peerId,
+    ),
+    /request_conflict/,
+  );
+  await assert.rejects(
+    tasks.assign(
+      agent.id,
+      original.prompt,
+      original.requestId,
+      undefined,
+      false,
+    ),
+    /request_conflict/,
   );
   const style = await appearance();
   assert.equal(style.desks, 20);

@@ -11,6 +11,24 @@ export const fixture: Provider = {
   },
   async *generate({ instructions, messages, config, signal }) {
     signal.throwIfAborted();
+    const directory = instructions.split("\nColleague directory: ")[1];
+    if (directory) {
+      const roster = JSON.parse(directory) as { id: string; role: string }[];
+      const prompt = messages.at(-1)!.content;
+      const specialist = roster.find(
+        (p) => p.role === "Accessibility reviewer",
+      );
+      yield {
+        text:
+          prompt === "Review the accessibility of this form" && specialist
+            ? JSON.stringify({
+                peerId: specialist.id,
+                question: "Which accessibility checks apply to this form?",
+              })
+            : "PASS",
+      };
+      return;
+    }
     if (
       instructions.includes("Output exactly PASS") &&
       messages.at(-1)?.content === "Answer independently"
