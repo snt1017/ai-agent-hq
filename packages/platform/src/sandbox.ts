@@ -9,16 +9,25 @@ export function pythonSource(answer: string) {
   return source;
 }
 
-export async function executePython(
-  source: string,
+export function executePython(source: string, signal: AbortSignal) {
+  return submit(process.env.HQ_SANDBOX_SOCKET, "/python", source, signal);
+}
+
+export function executeApproved(id: string, signal: AbortSignal) {
+  return submit(process.env.HQ_APPROVED_SOCKET, "/approved", id, signal);
+}
+
+async function submit(
+  socketPath: string | undefined,
+  path: string,
+  body: string,
   signal: AbortSignal,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  const socketPath = process.env.HQ_SANDBOX_SOCKET;
   if (!socketPath) throw new Fault("sandbox_unavailable");
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Fault("sandbox_unavailable"));
     const call = request(
-      { socketPath, path: "/python", method: "POST", signal },
+      { socketPath, path, method: "POST", signal },
       (res) => {
         let body = "";
         res.setEncoding("utf8");
@@ -30,6 +39,8 @@ export async function executePython(
         });
         res.on("end", () => {
           try {
+            if (path === "/approved" && res.statusCode === 422)
+              return reject(new Fault("unknown_approved_program"));
             if (res.statusCode !== 200) throw Error();
             const value = JSON.parse(body);
             if (
@@ -46,6 +57,6 @@ export async function executePython(
       },
     );
     call.on("error", fail);
-    call.end(source);
+    call.end(body);
   });
 }

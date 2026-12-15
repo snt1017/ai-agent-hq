@@ -1,6 +1,8 @@
 export const en = {
   sandbox_unavailable:
     "Sandbox runner unavailable. Check the runner connection and capacity.",
+  unknown_approved_program:
+    "Unknown approved program. Try /run-approved multiply-6x7.",
   invalid_sandbox_program:
     "The model did not return a single Python program within the size limit.",
   sandbox_program_failed: "The sandbox program exited with an error.",
@@ -72,7 +74,7 @@ export const en = {
   send: "Send message",
   message: "Message",
   placeholder:
-    "Give your agent an objective, or use /run for Python on a configured sandbox runner…",
+    "Give your agent an objective, try /run-approved multiply-6x7, or use /run for sandboxed Python…",
   noTurns: "Your conversation starts here.",
   noTurnsBody: "Messages and execution results will appear here.",
   unconfigured: "Configure a connection and model to start a conversation.",

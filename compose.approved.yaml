@@ -1,0 +1,35 @@
+services:
+  approved-runner:
+    build: ./apps/approved-runner
+    user: "0:1000"
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:?Compose project name required}
+    volumes:
+      - approved-socket:/run/hq-approved
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "const s=require('net').connect('/run/hq-approved/runner.sock',()=>s.end());s.on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  worker:
+    depends_on:
+      approved-runner: { condition: service_healthy }
+    environment:
+      HQ_APPROVED_SOCKET: /run/hq-approved/runner.sock
+    volumes:
+      - approved-socket:/run/hq-approved:ro
+volumes:
+  approved-socket: {}

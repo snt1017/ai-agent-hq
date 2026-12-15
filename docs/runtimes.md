@@ -34,3 +34,37 @@ curl --fail --unix-socket "$HQ_RUNNER_DIR/runner.sock" \
 ```
 
 Expect exit code 0 and stdout containing 42. Then repeat from the office with `/run Print the product of six and seven`. Verify the exit code and stdout in task history and check `sbx ls` for cleanup. Keep a separate worker and runner account per trust boundary.
+
+## Run an approved program on Debian
+
+Use this opt-in runner when Docker Engine with runc works inside an unprivileged LXC. The director selects a program by ID. The runner supplies its command, image and limits. The first catalog entry, `multiply-6x7`, prints the product of six and seven. Any agent with a working model connection can report the result, including Azure OpenAI and Amazon Bedrock agents.
+
+From the checkout on the Docker host, run:
+
+```sh
+docker compose version
+test -f .env || ./scripts/setup
+docker pull python@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+docker compose -f compose.yaml -f compose.approved.yaml up --build -d --wait
+docker compose -f compose.yaml -f compose.approved.yaml logs --tail=10 approved-runner
+```
+
+The runner executes the fixed calculation and checks its output before opening its Unix socket. Look for `Approved runner ready`. A missing pinned image, inaccessible Docker socket or unsupported resource setting prevents readiness. The runner expects a local rootful Docker Engine at `/var/run/docker.sock` supporting API v1.44. Compose must support `--wait`. On a remote server, use the [quick start](../README.md#quick-start) through an SSH port forward to the loopback web port.
+
+For a terminal-only smoke test from the actual worker, run the following. It should print an exit code of 0 and stdout containing 42 without calling a model.
+
+```sh
+docker compose -f compose.yaml -f compose.approved.yaml exec -T worker pnpm exec tsx -e 'import { executeApproved } from "./packages/platform/src/sandbox"; executeApproved("multiply-6x7", AbortSignal.timeout(35000)).then(console.log)'
+```
+
+In the office, select a connected agent and send:
+
+```text
+/run-approved multiply-6x7
+```
+
+Task history should show the program ID, exit code 0, stdout containing 42 and the agent's explanation. Reopen the conversation to review it. Repeat with the other provider to verify that connection. Send `/run-approved unknown` to check rejection. A write-scoped MCP caller can assign the same tasks. All agents served by the enabled worker share this catalog.
+
+Each job gets a new container with UID and GID 65534, a read-only root filesystem, no network, no mounts, all capabilities dropped, no new privileges, 256 MiB of memory, one CPU and a 64-PID limit. The runner accepts one job at a time, limits execution to 30 seconds, captures stdout and stderr, and removes its named job container. It reconciles an interrupted job on startup. The runner itself has access to the host Docker daemon, which makes its image and program catalog trusted infrastructure. Only the runner receives the engine socket. The worker gets the separate program socket. Keep the Compose project name and socket volume unique per installation.
+
+To add a program, edit the fixed catalog in [engine.mjs](../apps/approved-runner/engine.mjs), review the source and output bounds, extend the [contract test](../tests/approved-runner.test.mjs), then rebuild the runner. The request carries only a program ID. Use the [microVM runner](#run-generated-python-from-the-office) for model-generated Python via `/run`. To disable approved execution while retaining workspace data, run `docker compose -f compose.yaml up -d worker` and `docker compose -f compose.yaml -f compose.approved.yaml stop approved-runner`.
