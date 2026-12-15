@@ -56,6 +56,13 @@ export const fixture: Provider = {
           "Long-term preference did not survive independently of history",
         );
     }
+    if (
+      messages.at(-1)?.content === "/run Print forty-two" &&
+      instructions.includes("standalone Python")
+    ) {
+      yield { text: "print(42)" };
+      return;
+    }
     yield { text: config.prefix + " " };
     yield { text: messages.at(-1)!.content };
     yield { inputTokens: 2, outputTokens: 3 };

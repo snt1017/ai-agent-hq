@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+echo "$*" >> "$HOME/calls"
+if [ "$1" = exec ]; then
+  cat > "$HOME/program"
+  echo result
+  exit 2
+fi

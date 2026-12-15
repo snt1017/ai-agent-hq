@@ -50,3 +50,7 @@ Automatic consultation uses the task and configured roles to choose one availabl
 The long-term preference check uses two agents, director chat and a deterministic provider. It exercises saving and forgetting from the office, automatic capture from Spanish, and recall after 30 subsequent turns and database restart. Live checks against cloud accounts are separate.
 
 December 15, 2026. The local Compose suite passed the mobile Chromium preference workflow, the 30-turn worker recall check after restart, and the PostgreSQL restore check with its external Valkey endpoint. Inference used the test-only adapter.
+
+An opt-in Python executor connects the worker to a Docker Sandboxes runner over a local Unix socket. The socket contract uses a fixture in CI. Live microVM execution requires a supported runner host with sbx and virtualization. See the [setup and operating limits](runtimes.md#run-generated-python-from-the-office).
+
+On December 15, 2026 the Compose check passed the worker assignment-to-history test with a socket fixture, and the runner lifecycle test with a simulated sbx CLI. The local preflight stopped at the missing sbx executable. This Ubuntu 22.04 workstation also lacks a visible /dev/kvm.

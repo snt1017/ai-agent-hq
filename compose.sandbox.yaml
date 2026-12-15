@@ -1,0 +1,11 @@
+services:
+  worker:
+    environment:
+      HQ_SANDBOX_SOCKET: /run/hq-sandbox/runner.sock
+    volumes:
+      - type: bind
+        source: ${HQ_RUNNER_DIR:?Set the absolute runner socket directory}
+        target: /run/hq-sandbox
+        read_only: true
+        bind:
+          create_host_path: false
