@@ -50,6 +50,7 @@ This builds an isolated Compose project, checks code and docs, runs provider con
 - [Add a provider](docs/adding-a-provider.md) · [Add a language](docs/adding-a-language.md)
 - [Operations, backups and external services](docs/operations.md)
 - [MCP client setup](docs/mcp.md) · [Runtime and sandbox extensions](docs/runtimes.md)
+- [Run approved programs on Debian with Docker Engine](docs/runtimes.md#run-an-approved-program-on-debian)
 - [Run generated Python in Docker Sandboxes](docs/runtimes.md#run-generated-python-from-the-office)
 - [Prioritized product backlog](docs/backlog.md) · [OpenAI, Anthropic and xAI capability review](docs/competitive-review.md)
 - [Roadmap and validation status](docs/progress.md)

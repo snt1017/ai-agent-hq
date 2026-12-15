@@ -58,7 +58,12 @@ if (process.argv[2] === "prepare") {
     let code = "";
     for await (const part of req) code += part;
     res
-      .writeHead(code === "print(42)" ? 200 : 400)
+      .writeHead(
+        (req.url === "/python" && code === "print(42)") ||
+          (req.url === "/approved" && code === "multiply-6x7")
+          ? 200
+          : 422,
+      )
       .end(JSON.stringify({ exitCode: 0, stdout: "42\n", stderr: "" }));
   });
   await new Promise<void>((resolve) => server.listen(socket, resolve));
@@ -76,7 +81,44 @@ if (process.argv[2] === "prepare") {
     const saved = await db.run.findUniqueOrThrow({ where: { id: run.id } });
     assert.equal(saved.state, "completed");
     assert.match(saved.answer, /Sandbox exit code: 0\nstdout:\n42/);
+    delete process.env.HQ_SANDBOX_SOCKET;
+    process.env.HQ_APPROVED_SOCKET = socket;
+    for (const [command, state, failure] of [
+      ["/run-approved multiply-6x7", "completed", null],
+      ["/run-approved unknown", "failed", "unknown_approved_program"],
+      [
+        "/run-approved multiply-6x7 --privileged",
+        "failed",
+        "unknown_approved_program",
+      ],
+      ["/run Print forty-two", "blocked", "sandbox_unavailable"],
+    ] as const) {
+      const assigned = await tasks.assign(
+        sage.id,
+        command,
+        "approved-" + command,
+        undefined,
+        false,
+      );
+      const assignedRun = await db.run.findUniqueOrThrow({
+        where: { taskId: assigned.id },
+      });
+      await runTask(assignedRun.id);
+      const result = await db.run.findUniqueOrThrow({
+        where: { id: assignedRun.id },
+      });
+      assert.equal(result.state, state);
+      assert.equal(result.error, failure);
+      if (state === "completed") {
+        assert.match(
+          result.answer,
+          /^Approved program: multiply-6x7\nExit code: 0\nstdout:\n42/,
+        );
+        assert.equal(result.outputTokens, 3);
+      }
+    }
   } finally {
+    delete process.env.HQ_APPROVED_SOCKET;
     delete process.env.HQ_SANDBOX_SOCKET;
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(runnerDir, { recursive: true, force: true });

@@ -4,7 +4,7 @@ import { preferenceInstructions } from "./preferences";
 import { db, event } from "./database";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
-import { executePython, pythonSource } from "./sandbox";
+import { executeApproved, executePython, pythonSource } from "./sandbox";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
@@ -42,6 +42,10 @@ export async function runTask(runId: string) {
       .catch(() => stop.abort());
   }, 1500);
   try {
+    const approved = /^\/run-approved(?:\s|$)/i.test(run.task.prompt);
+    const program = run.task.prompt.slice("/run-approved".length).trim();
+    if (approved && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(program))
+      throw new Fault("unknown_approved_program");
     const execute = /^\/run\s+\S/i.test(run.task.prompt);
     if (execute && !process.env.HQ_SANDBOX_SOCKET)
       throw new Fault("sandbox_unavailable");
@@ -81,6 +85,20 @@ export async function runTask(runId: string) {
         if (!c.count) throw new Fault("run_interrupted");
         await event(tx, run.taskId, "message_delta", { text: delta });
       });
+    }
+    if (approved) {
+      const result = await executeApproved(program, signal);
+      answer = `Approved program: ${program}\nExit code: ${result.exitCode}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}\n\n`;
+      buffer = answer;
+      await flush();
+      if (result.exitCode !== 0) throw new Fault("sandbox_program_failed");
+      messages[messages.length - 1] = {
+        role: "user",
+        content:
+          run.task.prompt +
+          "\nThe local runner returned the following result. Explain it briefly.\n" +
+          answer,
+      };
     }
     const provider = registry.get(run.provider);
     const input = {
