@@ -1,4 +1,9 @@
 export const en = {
+  sandbox_unavailable:
+    "Sandbox runner unavailable. Check the runner connection and capacity.",
+  invalid_sandbox_program:
+    "The model did not return a single Python program within the size limit.",
+  sandbox_program_failed: "The sandbox program exited with an error.",
   savedPreferences: "Saved preferences",
   memoryHint:
     "Preferences stay with this agent and connection. You can also start a message with “Remember that…” or “I prefer…”.",
@@ -66,7 +71,8 @@ export const en = {
   conversation: "Conversation",
   send: "Send message",
   message: "Message",
-  placeholder: "Give your agent an objective…",
+  placeholder:
+    "Give your agent an objective, or use /run for Python on a configured sandbox runner…",
   noTurns: "Your conversation starts here.",
   noTurnsBody: "Messages and execution results will appear here.",
   unconfigured: "Configure a connection and model to start a conversation.",

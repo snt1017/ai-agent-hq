@@ -1,3 +1,7 @@
+import { createServer } from "node:http";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fixture } from "./fixture";
 import { runTask } from "../packages/platform/src/inference";
 import assert from "node:assert/strict";
@@ -48,6 +52,35 @@ if (process.argv[2] === "prepare") {
   );
   await tasks.cancel(released.id);
   registry.register(fixture);
+  const runnerDir = await mkdtemp(join(tmpdir(), "hq-worker-"));
+  const socket = join(runnerDir, "runner.sock");
+  const server = createServer(async (req, res) => {
+    let code = "";
+    for await (const part of req) code += part;
+    res
+      .writeHead(code === "print(42)" ? 200 : 400)
+      .end(JSON.stringify({ exitCode: 0, stdout: "42\n", stderr: "" }));
+  });
+  await new Promise<void>((resolve) => server.listen(socket, resolve));
+  process.env.HQ_SANDBOX_SOCKET = socket;
+  try {
+    const task = await tasks.assign(
+      sage.id,
+      "/run Print forty-two",
+      "sandbox-workflow",
+      undefined,
+      false,
+    );
+    const run = await db.run.findUniqueOrThrow({ where: { taskId: task.id } });
+    await runTask(run.id);
+    const saved = await db.run.findUniqueOrThrow({ where: { id: run.id } });
+    assert.equal(saved.state, "completed");
+    assert.match(saved.answer, /Sandbox exit code: 0\nstdout:\n42/);
+  } finally {
+    delete process.env.HQ_SANDBOX_SOCKET;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(runnerDir, { recursive: true, force: true });
+  }
   for (let i = 0; i < 30; i++) {
     const task = await tasks.assign(
       agent.id,

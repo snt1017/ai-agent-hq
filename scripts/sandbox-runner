@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+exec flock --nonblock --no-fork "$HOME/.ai-hq-runner.lock" node apps/sandbox-runner/server.mjs

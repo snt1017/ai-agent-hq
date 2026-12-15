@@ -4,6 +4,7 @@ import { preferenceInstructions } from "./preferences";
 import { db, event } from "./database";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
+import { executePython, pythonSource } from "./sandbox";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
@@ -41,6 +42,9 @@ export async function runTask(runId: string) {
       .catch(() => stop.abort());
   }, 1500);
   try {
+    const execute = /^\/run\s+\S/i.test(run.task.prompt);
+    if (execute && !process.env.HQ_SANDBOX_SOCKET)
+      throw new Fault("sandbox_unavailable");
     const conn = await db.connection.findUniqueOrThrow({
       where: { id: run.connectionId },
     });
@@ -102,6 +106,9 @@ export async function runTask(runId: string) {
       conn.id,
       run.instructions,
     );
+    if (execute)
+      input.instructions +=
+        "\nGenerate only a standalone Python 3 program for the current /run request. Use the standard library. Print the result. The program runs offline.";
     for await (const chunk of provider.generate(input)) {
       if ("text" in chunk) {
         answer += chunk.text;
@@ -115,7 +122,23 @@ export async function runTask(runId: string) {
           outputTokens = (decision?.outputTokens ?? 0) + chunk.outputTokens;
       }
     }
+    let executionError: string | undefined;
+    if (execute) {
+      await flush();
+      const result = await executePython(pythonSource(answer), signal);
+      const report =
+        "\n\nSandbox exit code: " +
+        result.exitCode +
+        "\nstdout:\n" +
+        result.stdout +
+        "\nstderr:\n" +
+        result.stderr;
+      answer += report;
+      buffer += report;
+      if (result.exitCode !== 0) executionError = "sandbox_program_failed";
+    }
     await flush();
+    if (executionError) throw new Fault(executionError);
     if (!answer.trim()) throw new Fault("empty_response");
     await db.$transaction(async (tx) => {
       const c = await tx.run.updateMany({
@@ -137,12 +160,13 @@ export async function runTask(runId: string) {
     });
   } catch (e) {
     const error = translateFailure(e).code;
+    const state = error === "sandbox_unavailable" ? "blocked" : "failed";
     await db.$transaction(async (tx) => {
       const c = await tx.run.updateMany({
         where: { id: runId, state: "running" },
-        data: { state: "failed", error, finishedAt: new Date() },
+        data: { state, error, finishedAt: new Date() },
       });
-      if (c.count) await event(tx, run.taskId, "failed", { error });
+      if (c.count) await event(tx, run.taskId, state, { error });
     });
   } finally {
     clearInterval(pulse);
