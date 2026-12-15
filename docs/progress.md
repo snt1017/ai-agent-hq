@@ -1,5 +1,7 @@
 # Roadmap and validation
 
+The [product backlog](backlog.md) tracks proposed work and acceptance criteria. The [competitive review](competitive-review.md) records the vendor documentation that informed those priorities.
+
 | Milestone           | Delivered                                                                                                                                                          | Next acceptance evidence                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | 1 · Functional core | Compose, migrations, director login, agent management, three connection schemas, real provider transports, durable queue, events, English UI and contributor suite | Live validation for each authorized cloud account                                                 |
