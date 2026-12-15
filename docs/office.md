@@ -37,3 +37,9 @@ Automatic selection can cross floors. Only the assigned agent is reserved at fir
 When the worker records a question, the initiating character visits the colleague's chair. Characters on separate floors gesture from their own desks. The speech indicator names the other participant. A completed exchange has a twenty-second visual replay so short calls can be seen. The tooltip then reads **Spoke with …**. Opening the office again uses the persisted timestamps. Failed, blocked and cancelled runs end the interaction.
 
 [Watch the arcade and a desk-side conversation in a staged office](images/office-motion.webp).
+
+## Long-term preferences
+
+Select an agent and open **Saved preferences** in its conversation. Enter a preference there in any language, or send a direct chat message such as “I prefer short status reports” or “Me gusta que uses listas cortas.” Explicit reminders beginning with “Remember that” or “Recuerda que” also work. Chat recognition checks the opening sentence for English and Spanish preference phrases. Use the form to save longer wording verbatim. The list shows exactly what was saved. Use **Forget** to remove an entry or replace it with an updated preference.
+
+Preferences are stored in PostgreSQL per agent and model connection. Returning to the same connection restores its list. Each list supports 20 entries of up to 500 characters each. Saving takes effect when the task is accepted and survives failed model calls, restarts and backup restoration. The worker includes saved preferences in direct answers and in that agent's answers to colleague questions, independently of recent chat history. Forgetting removes the standing instruction. Past conversations still contain their original messages.

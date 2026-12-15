@@ -1,4 +1,15 @@
 export const en = {
+  savedPreferences: "Saved preferences",
+  memoryHint:
+    "Preferences stay with this agent and connection. You can also start a message with “Remember that…” or “I prefer…”.",
+  newPreference: "New preference",
+  forgetPreference: "Forget {{text}}",
+  forget: "Forget",
+  remember: "Remember",
+  invalid_preference:
+    "Keep each saved preference between 1 and 500 characters.",
+  preference_limit:
+    "This agent has 20 preferences on this connection. Forget one before adding another.",
   customizeOffice: "Customize office",
   logoFile: "Upload logo (PNG, JPEG or WebP)",
   removeLogo: "Remove logo",

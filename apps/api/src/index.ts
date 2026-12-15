@@ -30,6 +30,8 @@ import {
   connections,
   connectionModels,
   saveAgent,
+  preferences,
+  savePreference,
   agents,
   tasks,
   history,
@@ -115,6 +117,32 @@ class Api {
       data: { active: false, archived: true },
       select: { id: true },
     });
+  }
+  @Get("agents/:id/connections/:connectionId/preferences")
+  memories(
+    @Param("id") agentId: string,
+    @Param("connectionId") connectionId: string,
+  ) {
+    return preferences(agentId, connectionId);
+  }
+  @Post("agents/:id/connections/:connectionId/preferences")
+  remember(
+    @Param("id") agentId: string,
+    @Param("connectionId") connectionId: string,
+    @Body() body: { text?: unknown },
+  ) {
+    return savePreference(agentId, connectionId, body?.text);
+  }
+  @Delete("agents/:id/connections/:connectionId/preferences/:memoryId")
+  async forget(
+    @Param("id") agentId: string,
+    @Param("connectionId") connectionId: string,
+    @Param("memoryId") id: string,
+  ) {
+    await db.agentPreference.deleteMany({
+      where: { id, agentId, connectionId },
+    });
+    return { ok: true };
   }
   @Get("tasks") history(@Query("agentId") agentId?: string) {
     return history(agentId);

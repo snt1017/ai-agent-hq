@@ -44,3 +44,7 @@ The browser suite checks the position of the workspace navigation and the active
 Office motion includes articulated walking, handheld games and a shared arcade. A director can authorize one optional text consultation per task. Chromium exercises the movement, the two-agent exchange and its replay after reload using the deterministic provider. The restart and restore checks verify the recorded reply. Live multi-provider consultation acceptance requires operator-configured models.
 
 Automatic consultation uses the task and configured roles to choose one available colleague. The deterministic browser scenario assigns an accessibility review among multiple roles, verifies the peer and the office replay after reload, then exercises an independent answer. Live model routing quality depends on the selected provider and model.
+
+The long-term preference check uses two agents, director chat and a deterministic provider. It exercises saving and forgetting from the office, automatic capture from Spanish, and recall after 30 subsequent turns and database restart. Live checks against cloud accounts are separate.
+
+December 15, 2026. The local Compose suite passed the mobile Chromium preference workflow, the 30-turn worker recall check after restart, and the PostgreSQL restore check with its external Valkey endpoint. Inference used the test-only adapter.

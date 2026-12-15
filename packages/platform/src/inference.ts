@@ -1,5 +1,6 @@
 import { Fault, translateFailure, type Message } from "@ai-hq/core";
 import { consult, chooseColleague } from "./consultations";
+import { preferenceInstructions } from "./preferences";
 import { db, event } from "./database";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
@@ -96,6 +97,11 @@ export async function runTask(runId: string) {
       inputTokens = decision.inputTokens;
       outputTokens = decision.outputTokens;
     }
+    input.instructions = await preferenceInstructions(
+      run.task.agentId,
+      conn.id,
+      run.instructions,
+    );
     for await (const chunk of provider.generate(input)) {
       if ("text" in chunk) {
         answer += chunk.text;

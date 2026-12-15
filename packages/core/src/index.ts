@@ -181,3 +181,4 @@ export interface AgentRuntime {
   }>;
 }
 export * from "./appearance";
+export * from "./preferences";

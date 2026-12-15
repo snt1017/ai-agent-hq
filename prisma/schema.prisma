@@ -6,6 +6,7 @@ datasource db {
  url = env("DATABASE_URL")
 }
 model Connection {
+ preferences AgentPreference[]
  id String @id @default(uuid())
  name String
  provider String
@@ -16,6 +17,7 @@ model Connection {
  createdAt DateTime @default(now())
 }
 model Agent {
+ preferences AgentPreference[]
  id String @id @default(uuid())
  name String
  role String
@@ -96,4 +98,15 @@ model Consultation {
  inputTokens Int?
  outputTokens Int?
  @@index([peerId])
+}
+
+model AgentPreference {
+ id String @id @default(uuid())
+ agentId String
+ connectionId String
+ text String @db.VarChar(500)
+ createdAt DateTime @default(now())
+ agent Agent @relation(fields:[agentId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+ connection Connection @relation(fields:[connectionId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+ @@unique([agentId, connectionId, text])
 }

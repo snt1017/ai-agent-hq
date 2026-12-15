@@ -1,5 +1,11 @@
-import { Fault, TaskService, executionSnapshot } from "@ai-hq/core";
+import {
+  Fault,
+  TaskService,
+  executionSnapshot,
+  statedPreference,
+} from "@ai-hq/core";
 import { db, event } from "./database";
+import { remember } from "./preferences";
 export const tasks = new TaskService({
   async enqueue(
     agentId,
@@ -43,6 +49,9 @@ export const tasks = new TaskService({
       };
       const snapshot = await participant(agentId);
       const peer = peerId ? await participant(peerId) : null;
+      const preference = statedPreference(prompt);
+      if (preference)
+        await remember(tx, agentId, snapshot.connectionId, preference);
       const task = await tx.task.create({
         data: {
           agentId,

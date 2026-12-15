@@ -360,6 +360,27 @@ try {
     .locator(".messages article")
     .filter({ has: custom.getByText("Answer independently", { exact: true }) });
   await expect(independent.locator("details")).toHaveCount(0);
+  await custom.getByText("Saved preferences", { exact: true }).click();
+  await custom.getByLabel("New preference").fill("Use a checklist");
+  await custom.getByRole("button", { name: "Remember", exact: true }).click();
+  await custom.getByRole("button", { name: "Forget Use a checklist" }).click();
+  await expect(
+    custom.getByRole("button", { name: "Forget Use a checklist" }),
+  ).toHaveCount(0);
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Me gusta que uses listas cortas.");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    custom.getByRole("button", {
+      name: "Forget Me gusta que uses listas cortas.",
+    }),
+  ).toBeVisible();
+  await expect(
+    custom.getByText("Received Me gusta que uses listas cortas.", {
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 30000 });
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

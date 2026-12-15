@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   Registry,
+  statedPreference,
   TaskService,
   validateConfig,
   executionSnapshot,
@@ -61,4 +62,34 @@ test("task inputs are validated before persistence", async () => {
   });
   assert.throws(() => service.assign("id", " ", "request"));
   assert.deepEqual(await service.assign("id", "hi", "request"), { id: "task" });
+});
+
+test("direct English and Spanish preference statements are recognized", () => {
+  assert.equal(
+    statedPreference("Recuerda que prefiero tablas."),
+    "prefiero tablas.",
+  );
+  assert.equal(
+    statedPreference("I prefer short summaries."),
+    "I prefer short summaries.",
+  );
+  assert.equal(
+    statedPreference("Me gusta que uses ejemplos."),
+    "Me gusta que uses ejemplos.",
+  );
+  assert.equal(
+    statedPreference("Prefiero las listas. ¿Cómo va la tarea?"),
+    "Prefiero las listas.",
+  );
+  assert.equal(
+    statedPreference("A partir de ahora usa listas."),
+    "A partir de ahora usa listas.",
+  );
+  for (const prompt of [
+    "Do I prefer tables?",
+    "Translate 'I prefer tables'",
+    "¿Recuerdas lo de ayer?",
+    "Review the ticket",
+  ])
+    assert.equal(statedPreference(prompt), undefined);
 });

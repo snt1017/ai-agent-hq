@@ -5,6 +5,7 @@ import {
   type Provider,
 } from "@ai-hq/core";
 import type { Consultation, Prisma } from "@prisma/client";
+import { preferenceInstructions } from "./preferences";
 import { db, event } from "./database";
 import { registry } from "./registry";
 import { unseal } from "./secrets";
@@ -94,7 +95,11 @@ async function exchange(
     {
       config: unseal(conn.encrypted),
       model: peer.model,
-      instructions: peer.instructions,
+      instructions: await preferenceInstructions(
+        peer.peerId,
+        conn.id,
+        peer.instructions,
+      ),
       messages: [{ role: "user", content: question }],
       signal,
     },

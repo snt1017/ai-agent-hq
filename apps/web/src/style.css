@@ -663,3 +663,31 @@ form label {
   cursor: pointer;
   font-weight: 600;
 }
+
+.preferences {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid #dce3da;
+  overflow: auto;
+  max-height: 40vh;
+  flex: 0 0 auto;
+}
+.preferences summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.preferences li,
+.preferences form {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.preferences span,
+.preferences label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.preferences input {
+  width: 100%;
+}

@@ -1,3 +1,4 @@
+import { Preferences } from "./preferences";
 import React, {
   useCallback,
   useEffect,
@@ -374,6 +375,14 @@ function Workspace({
               {t("configure")}
             </button>
           </div>
+          {agent.connectionId && (
+            <Preferences
+              key={agent.id + ":" + agent.connectionId}
+              agentId={agent.id}
+              connectionId={agent.connectionId}
+              latestTask={log[0]?.id}
+            />
+          )}
           <div className="messages">
             {!log.length ? (
               <div className="empty">

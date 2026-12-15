@@ -5,3 +5,4 @@ export * from "./agents";
 export * from "./tasks";
 export * from "./worker";
 export * from "./appearance";
+export * from "./preferences";
