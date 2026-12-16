@@ -67,12 +67,41 @@ services:
         timeout: 4s,
         retries: 30,
       }
+  python-sandbox:
+    build: ./apps/python-sandbox
+    restart: unless-stopped
+    init: true
+    read_only: true
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 48
+    mem_limit: 384m
+    cpus: 1
+    volumes: [python-socket:/run/hq-python]
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "const s=require('net').connect('/run/hq-python/runner.sock',()=>s.end());s.on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   worker:
     <<: *app
-    depends_on: { migrate: { condition: service_completed_successfully } }
+    depends_on:
+      {
+        migrate: { condition: service_completed_successfully },
+        python-sandbox: { condition: service_healthy },
+      }
+    volumes: [python-socket:/run/hq-python:ro]
     command: [pnpm, exec, tsx, apps/worker/src/index.ts]
     environment:
       <<: *data
+      HQ_WASI_SOCKET: /run/hq-python/runner.sock
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup}
   mcp:
     <<: *app
@@ -94,4 +123,4 @@ services:
     profiles: [ollama]
     restart: unless-stopped
     volumes: [models:/root/.ollama]
-volumes: { db: {}, queue: {}, models: {} }
+volumes: { python-socket: {}, db: {}, queue: {}, models: {} }

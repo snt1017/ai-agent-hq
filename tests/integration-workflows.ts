@@ -11,6 +11,7 @@ import {
   scheduleIntegrations,
   triggerGrant,
 } from "@ai-hq/platform";
+import { runGrantedPython } from "../packages/platform/src/python-tool";
 import { runTask } from "../packages/platform/src/inference";
 import { httpReport } from "../connectors/http-report/src/index";
 import { fixture } from "./fixture";
@@ -71,6 +72,22 @@ let comments = 0,
   slacks = 0;
 const sends: string[] = [];
 try {
+  const tool = await source("python-wasi", "Office Python", {});
+  const allowed = await grant(tool.id);
+  const signal = AbortSignal.timeout(10000);
+  await assert.rejects(
+    runGrantedPython("unassigned", ada.id, allowed.id, "print(1)", signal),
+    /integration_denied/,
+  );
+  await assert.rejects(
+    runGrantedPython("unassigned", agentId, allowed.id, "print(1)", signal),
+    /run_interrupted/,
+  );
+  await db.integrationGrant.delete({ where: { id: allowed.id } });
+  await assert.rejects(
+    runGrantedPython("unassigned", agentId, allowed.id, "print(1)", signal),
+    /integration_denied/,
+  );
   const pgUri = new URL(process.env.DATABASE_URL!);
   pgUri.searchParams.set("sslmode", "disable");
   const pg = await source("postgres-report", "Orders", {

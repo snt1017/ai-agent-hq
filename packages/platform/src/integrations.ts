@@ -13,8 +13,10 @@ import { seal } from "./secrets";
 import { tasks } from "./tasks";
 
 import { httpReport } from "@ai-hq/http-report";
+import { wasiPython } from "./sandbox";
 const adapters: IntegrationAdapter[] = [
   httpReport,
+  wasiPython,
   postgresReport,
   mongoReport,
   jiraDesk,
@@ -81,12 +83,13 @@ export async function grantIntegration(b: GrantInput) {
   });
   if (!agent || !source) throw new Fault("invalid_configuration");
   const { capability } = integrationAdapter(source.kind);
+  const onDemandTool = capability === "python" || capability === "notify";
   const minutes = b.intervalMinutes;
   if (
     !Number.isInteger(minutes) ||
     minutes < 0 ||
     minutes > 43200 ||
-    (minutes > 0 && capability === "notify") ||
+    (minutes > 0 && onDemandTool) ||
     (b.publicReply !== undefined && typeof b.publicReply !== "boolean") ||
     ((b.publicReply || b.slackGrantId) && capability !== "triage")
   )
@@ -107,10 +110,9 @@ export async function grantIntegration(b: GrantInput) {
       data: {
         agentId: agent.id,
         integrationId: source.id,
-        objective:
-          capability === "notify"
-            ? ""
-            : required(b.objective, "invalid_configuration", 1500),
+        objective: onDemandTool
+          ? ""
+          : required(b.objective, "invalid_configuration", 1500),
         intervalMinutes: minutes,
         nextAt: minutes ? new Date(Date.now() + minutes * 60000) : null,
         publicReply: b.publicReply === true,
@@ -130,7 +132,9 @@ export async function triggerGrant(id: string, requestId: string) {
   });
   if (
     !grant ||
-    integrationAdapter(grant.integration.kind).capability === "notify"
+    ["notify", "python"].includes(
+      integrationAdapter(grant.integration.kind).capability,
+    )
   )
     throw new Fault("integration_denied", 403);
   return tasks.assign(

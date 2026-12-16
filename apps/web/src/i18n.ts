@@ -1,4 +1,11 @@
 export const en = {
+  "python-wasi": "Python sandbox",
+  pythonEvidence: "Python execution · {{name}}",
+  pythonExit: "Exit code {{code}}",
+  python_access_required:
+    "Grant this agent access to a Python sandbox in Connections.",
+  pythonUnverified: "No execution result was recorded.",
+
   saved: "Saved",
   toolIntegrations: "Tool integrations",
   addIntegration: "Add integration",

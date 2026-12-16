@@ -1,5 +1,5 @@
 import { request } from "node:http";
-import { Fault } from "@ai-hq/core";
+import { Fault, type PythonExecutor } from "@ai-hq/core";
 
 export function pythonSource(answer: string) {
   const match = /^\s*```(?:python|py)\s*\n([\s\S]*?)\n```\s*$/i.exec(answer);
@@ -60,3 +60,13 @@ async function submit(
     call.end(body);
   });
 }
+
+export const wasiPython: PythonExecutor = {
+  id: "python-wasi",
+  capability: "python",
+  fields: [],
+  validate() {},
+  execute(source, signal) {
+    return submit(process.env.HQ_WASI_SOCKET, "/python", source, signal);
+  },
+};

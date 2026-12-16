@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import { wasiPython } from "../packages/platform/src/sandbox";
+
+const run = (source: string) =>
+  wasiPython.execute(source, AbortSignal.timeout(20000));
+const isolated = await run(
+  "import os\nfrom math import isqrt\nassert not os.environ.get('ENCRYPTION_KEY')\nassert not os.path.exists('/run/hq-python/runner.sock')\nassert not os.path.exists('/etc/passwd')\nprint(isqrt(49))",
+);
+assert.deepEqual(isolated, { exitCode: 0, stdout: "7\n", stderr: "" });
+assert.notEqual((await run("open('/lib/new-file', 'w')")).exitCode, 0);
+const error = await run(
+  "import sys\nprint('diagnostic', file=sys.stderr)\nsys.exit(3)",
+);
+assert.equal(error.exitCode, 3);
+assert.equal(error.stderr, "diagnostic\n");
+assert.notEqual((await run("while True: pass")).exitCode, 0);
+assert.notEqual((await run("print('x' * 65536)")).exitCode, 0);
+assert.equal((await run("print(7 * 8)")).stdout, "56\n");
+console.log("Offline Python isolation, errors, limits and recovery passed.");

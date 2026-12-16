@@ -57,3 +57,5 @@ This builds an isolated Compose project, checks code and docs, runs provider con
 - [Security policy](SECURITY.md) · [Apache-2.0 license](LICENSE)
 
 Connect a custom API, data source or service desk in **Connections → Tool integrations**. Grant access per agent and run reports on demand or at a fixed interval. [Web setup and examples](docs/tool-integrations.md).
+
+Grant **Python sandbox** to a colleague to execute offline Python on Linux without KVM. The office shows that agent's source code, stdout, stderr and exit code in the assigning agent's conversation. [Delegate a Python calculation](docs/runtimes.md#grant-python-to-a-colleague-on-a-host-without-kvm).

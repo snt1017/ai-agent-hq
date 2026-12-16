@@ -7,6 +7,7 @@ import { registry } from "./registry";
 import { executeApproved, executePython, pythonSource } from "./sandbox";
 import { integrationAdapter } from "./integrations";
 import { integrationForTask, executeIntegration } from "./integration-runs";
+import { pythonGrant, runGrantedPython } from "./python-tool";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
@@ -49,8 +50,13 @@ export async function runTask(runId: string) {
     if (approved && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(program))
       throw new Fault("unknown_approved_program");
     const execute = /^\/run\s+\S/i.test(run.task.prompt);
-    if (execute && !process.env.HQ_SANDBOX_SOCKET)
-      throw new Fault("sandbox_unavailable");
+    const permission = execute ? await pythonGrant(run.task.agentId) : null;
+    if (execute && !permission && !process.env.HQ_SANDBOX_SOCKET)
+      throw new Fault(
+        process.env.HQ_WASI_SOCKET
+          ? "python_access_required"
+          : "sandbox_unavailable",
+      );
     const conn = await db.connection.findUniqueOrThrow({
       where: { id: run.connectionId },
     });
@@ -156,7 +162,16 @@ export async function runTask(runId: string) {
       }
       if (execute) {
         await flush();
-        const result = await executePython(pythonSource(answer), signal);
+        const source = pythonSource(answer);
+        const result = permission
+          ? await runGrantedPython(
+              run.taskId,
+              run.task.agentId,
+              permission.id,
+              source,
+              signal,
+            )
+          : await executePython(source, signal);
         const report =
           "\n\nSandbox exit code: " +
           result.exitCode +

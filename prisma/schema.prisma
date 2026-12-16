@@ -33,6 +33,7 @@ model Agent {
  tasks Task[]
 }
 model Task {
+ pythonExecutions PythonExecution[]
  usedIntegration Boolean @default(false)
  id String @id @default(uuid())
  requestId String @unique
@@ -150,4 +151,18 @@ model TriageReceipt {
  taskId String
  createdAt DateTime @default(now())
  @@id([grantId,issueId])
+}
+
+model PythonExecution {
+ id String @id @default(uuid())
+ taskId String
+ task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
+ agentId String
+ agentName String
+ source String
+ stdout String @default("")
+ stderr String @default("")
+ exitCode Int?
+ error String?
+ @@unique([taskId, agentId])
 }

@@ -408,6 +408,42 @@ function Workspace({
                       <p>{task.consultation.reply ?? t(task.run.state)}</p>
                     </details>
                   )}
+                  {task.pythonExecutions.map((execution) => (
+                    <section
+                      className="python-execution"
+                      key={execution.id}
+                      aria-label={t("pythonEvidence", {
+                        name: execution.agentName,
+                      })}
+                    >
+                      <strong>
+                        {t("pythonEvidence", { name: execution.agentName })}
+                      </strong>
+                      <pre>
+                        <code>{execution.source}</code>
+                      </pre>
+                      {execution.exitCode !== null ? (
+                        <>
+                          <small>
+                            {t("pythonExit", { code: execution.exitCode })}
+                          </small>
+                          <pre aria-label="stdout">{execution.stdout}</pre>
+                          {execution.stderr && (
+                            <pre aria-label="stderr">{execution.stderr}</pre>
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          {t(
+                            execution.error ??
+                              (task.run.state === "running"
+                                ? "running"
+                                : "pythonUnverified"),
+                          )}
+                        </p>
+                      )}
+                    </section>
+                  ))}
                   <p>{task.run.answer || t(task.run.error ?? "noResult")}</p>
                 </article>
               ))

@@ -245,7 +245,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
                 ))}
             </select>
           </label>
-          {capability(source) !== "notify" && (
+          {["report", "triage"].includes(capability(source) ?? "") && (
             <>
               <label>
                 {t("automationObjective")}
@@ -309,7 +309,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
             {g.publicReply ? t("publicReplyEnabled") : ""}{" "}
             {g.slackGrantId ? t("slackEnabled") : ""}
           </small>
-          {capability(g.integrationId) !== "notify" && (
+          {["report", "triage"].includes(capability(g.integrationId) ?? "") && (
             <button
               disabled={busy}
               onClick={() =>

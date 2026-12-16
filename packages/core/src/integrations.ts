@@ -30,7 +30,13 @@ export interface NotificationChannel extends IntegrationBase {
   capability: "notify";
   notify(config: Config, ticket: Ticket, signal: AbortSignal): Promise<void>;
 }
+export type PythonResult = { stdout: string; stderr: string; exitCode: number };
+export interface PythonExecutor extends IntegrationBase {
+  capability: "python";
+  execute(source: string, signal: AbortSignal): Promise<PythonResult>;
+}
 export type IntegrationAdapter =
+  | PythonExecutor
   | ReportSource
   | ServiceDesk
   | NotificationChannel;

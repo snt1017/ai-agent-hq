@@ -414,6 +414,59 @@ try {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30000 });
+  await custom.getByRole("button", { name: "Close", exact: true }).click();
+  await custom
+    .getByRole("button", { name: "Connections", exact: true })
+    .click();
+  const integrations = custom.locator(".integrations");
+  await integrations.getByRole("button", { name: "Add integration" }).click();
+  await integrations.getByLabel("Integration type").selectOption("python-wasi");
+  await integrations.getByLabel("Name", { exact: true }).fill("Local Python");
+  await integrations.getByRole("button", { name: "Save integration" }).click();
+  await integrations
+    .locator(".integration-source")
+    .filter({ hasText: "Local Python" })
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await integrations
+    .getByLabel("Assigned agent")
+    .selectOption({ label: "Sage" });
+  await integrations
+    .locator("form")
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await expect(integrations.getByText("Sage · Local Python")).toBeVisible();
+  await custom.getByRole("button", { name: "The studio", exact: true }).click();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Spoke with Vale)$/ })
+    .click();
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Ask Sage to execute Python for the 47th prime");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  const evidence = custom.getByRole("region", {
+    name: "Python execution · Sage",
+  });
+  await expect(evidence.getByLabel("stdout")).toHaveText("211", {
+    timeout: 30000,
+  });
+  await expect(evidence.locator("code")).toContainText("isqrt");
+  await expect(evidence).toContainText("Exit code 0");
+  await custom.reload();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Spoke with Sage)$/ })
+    .click();
+  await expect(evidence.getByLabel("stdout")).toHaveText("211");
+  await custom.getByRole("button", { name: "Close", exact: true }).click();
+  await custom
+    .getByRole("button", { name: "Connections", exact: true })
+    .click();
+  await integrations
+    .locator(".integration-source")
+    .filter({ hasText: "Sage · Local Python" })
+    .getByRole("button", { name: "Revoke access" })
+    .click();
+  await expect(integrations.getByText("Sage · Local Python")).toHaveCount(0);
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

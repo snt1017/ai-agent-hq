@@ -13,8 +13,27 @@ export const fixture: Provider = {
     signal.throwIfAborted();
     const directory = instructions.split("\nColleague directory: ")[1];
     if (directory) {
-      const roster = JSON.parse(directory) as { id: string; role: string }[];
+      const roster = JSON.parse(directory) as {
+        id: string;
+        role: string;
+        name: string;
+        tools: string[];
+      }[];
       const prompt = messages.at(-1)!.content;
+      if (prompt === "Ask Sage to execute Python for the 47th prime") {
+        const sage = roster.find(
+          (p) => p.name === "Sage" && p.tools.includes("Python"),
+        );
+        yield {
+          text: sage
+            ? JSON.stringify({
+                peerId: sage.id,
+                question: "Execute Python for the 47th prime",
+              })
+            : "PASS",
+        };
+        return;
+      }
       const specialist = roster.find(
         (p) => p.role === "Accessibility reviewer",
       );
@@ -26,6 +45,15 @@ export const fixture: Provider = {
                 question: "Which accessibility checks apply to this form?",
               })
             : "PASS",
+      };
+      return;
+    }
+    if (
+      instructions.includes("<run_python>") &&
+      messages.at(-1)?.content === "Execute Python for the 47th prime"
+    ) {
+      yield {
+        text: "<run_python>\nfrom math import isqrt\nprimes = []\nn = 2\nwhile len(primes) < 47:\n    if all(n % d for d in range(2, isqrt(n) + 1)):\n        primes.append(n)\n    n += 1\nprint(primes[-1])\n</run_python>",
       };
       return;
     }
