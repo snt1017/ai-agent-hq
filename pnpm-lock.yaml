@@ -265,6 +265,9 @@ importers:
       bullmq:
         specifier: 5.81.6
         version: 5.81.6
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
 
 packages:
 

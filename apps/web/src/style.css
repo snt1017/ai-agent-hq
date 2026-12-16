@@ -824,3 +824,21 @@ form label {
   max-height: 20rem;
   overflow: auto;
 }
+
+.library-review {
+  padding: 12px;
+  margin-block: 10px;
+  border-radius: 8px;
+  background: #f3f5ef;
+  overflow-wrap: anywhere;
+}
+.library-review summary {
+  cursor: pointer;
+}
+.library-review .actions {
+  flex-wrap: wrap;
+}
+.integrations label.check {
+  display: flex;
+  align-items: center;
+}

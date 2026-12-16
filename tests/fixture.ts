@@ -20,7 +20,10 @@ export const fixture: Provider = {
         tools: string[];
       }[];
       const prompt = messages.at(-1)!.content;
-      if (prompt === "Ask Sage to execute Python for the 47th prime") {
+      if (
+        prompt === "Ask Sage to execute Python for the 47th prime" ||
+        prompt === "Ask Sage to use the six library"
+      ) {
         const sage = roster.find(
           (p) => p.name === "Sage" && p.tools.includes("Python"),
         );
@@ -28,7 +31,10 @@ export const fixture: Provider = {
           text: sage
             ? JSON.stringify({
                 peerId: sage.id,
-                question: "Execute Python for the 47th prime",
+                question:
+                  prompt === "Ask Sage to use the six library"
+                    ? "Use the six library"
+                    : "Execute Python for the 47th prime",
               })
             : "PASS",
         };
@@ -45,6 +51,15 @@ export const fixture: Provider = {
                 question: "Which accessibility checks apply to this form?",
               })
             : "PASS",
+      };
+      return;
+    }
+    if (
+      instructions.includes("<run_python>") &&
+      messages.at(-1)?.content === "Use the six library"
+    ) {
+      yield {
+        text: "<run_python>\n# hq-requires: six==1.17.0\nimport six\nprint(six.__version__)\n</run_python>",
       };
       return;
     }

@@ -5,16 +5,17 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@ai-hq/core": "workspace:*",
-    "@ai-hq/ollama": "workspace:*",
     "@ai-hq/azure": "workspace:*",
     "@ai-hq/bedrock": "workspace:*",
+    "@ai-hq/core": "workspace:*",
+    "@ai-hq/http-report": "workspace:*",
+    "@ai-hq/jira-desk": "workspace:*",
+    "@ai-hq/mongo-report": "workspace:*",
+    "@ai-hq/ollama": "workspace:*",
+    "@ai-hq/postgres-report": "workspace:*",
+    "@ai-hq/slack-channel": "workspace:*",
     "@prisma/client": "6.19.3",
     "bullmq": "5.81.6",
-    "@ai-hq/postgres-report": "workspace:*",
-    "@ai-hq/mongo-report": "workspace:*",
-    "@ai-hq/jira-desk": "workspace:*",
-    "@ai-hq/slack-channel": "workspace:*",
-    "@ai-hq/http-report": "workspace:*"
+    "fflate": "0.8.4"
   }
 }

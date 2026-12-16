@@ -70,3 +70,16 @@ export const wasiPython: PythonExecutor = {
     return submit(process.env.HQ_WASI_SOCKET, "/python", source, signal);
   },
 };
+
+export function executeWithWheels(
+  source: string,
+  wheels: string[],
+  signal: AbortSignal,
+) {
+  return submit(
+    process.env.HQ_WASI_SOCKET,
+    "/python/wheels",
+    JSON.stringify({ source, wheels }),
+    signal,
+  );
+}

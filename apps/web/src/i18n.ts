@@ -6,6 +6,32 @@ export const en = {
     "Grant this agent access to a Python sandbox in Connections.",
   pythonUnverified: "No execution result was recorded.",
 
+  pythonAdvisories: "PyPI advisory IDs: {{ids}}",
+  libraryReview: "Python library request",
+  directorLibraries: "Always ask the director about Python libraries",
+  atlasLibraryPolicy: "Atlas reviews eligible libraries",
+  director_requested: "Director review was requested.",
+  outside_catalog:
+    "At least one release is outside the local trusted catalog. Review the package and source before deciding.",
+  self_review: "Atlas needs a director to review its own request.",
+  atlas_unavailable: "Atlas was unavailable for review.",
+  atlas_escalated: "Atlas referred this request to the director.",
+  atlas_approved: "Approved by Atlas for this execution.",
+  director_approved: "Approved by the director for this execution.",
+  director_denied: "Denied by the director.",
+  approveLibraries: "Approve and run",
+  denyLibraries: "Deny request",
+  python_library_pending: "Waiting for a library decision.",
+  python_library_denied: "The director denied the library request.",
+  library_review_closed: "This review is already closed.",
+  invalid_python_requirements:
+    "Use up to four distinct, exact Python package versions.",
+  python_library_integrity:
+    "The package digest did not match the approved artifact.",
+  python_library_unavailable:
+    "The worker could not retrieve the Python release from PyPI.",
+  python_library_unsupported:
+    "This release needs a different wheel format or additional dependencies.",
   saved: "Saved",
   toolIntegrations: "Tool integrations",
   addIntegration: "Add integration",

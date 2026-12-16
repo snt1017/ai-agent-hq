@@ -30,6 +30,7 @@ import {
   createIntegration,
   grantIntegration,
   triggerGrant,
+  decideLibrary,
   type GrantInput,
   connect,
   connections,
@@ -117,6 +118,12 @@ class Api {
     @Body() b: { requestId: string },
   ) {
     return triggerGrant(id, b.requestId);
+  }
+  @Post("python-executions/:id/review") reviewLibrary(
+    @Param("id") id: string,
+    @Body() b: { decision?: unknown },
+  ) {
+    return decideLibrary(id, b?.decision);
   }
   @Get("providers") catalog() {
     return registry.catalog();

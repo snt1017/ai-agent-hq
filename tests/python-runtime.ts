@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { wasiPython } from "../packages/platform/src/sandbox";
+import {
+  wheelBytes,
+  resolveWheel,
+} from "../packages/platform/src/python-wheels";
+import {
+  executeWithWheels,
+  wasiPython,
+} from "../packages/platform/src/sandbox";
 
 const run = (source: string) =>
   wasiPython.execute(source, AbortSignal.timeout(20000));
@@ -17,3 +24,18 @@ assert.notEqual((await run("while True: pass")).exitCode, 0);
 assert.notEqual((await run("print('x' * 65536)")).exitCode, 0);
 assert.equal((await run("print(7 * 8)")).stdout, "56\n");
 console.log("Offline Python isolation, errors, limits and recovery passed.");
+
+const signal = AbortSignal.timeout(20000);
+const wheel = await resolveWheel("six==1.17.0", signal);
+const archive = await wheelBytes(wheel, signal);
+const libraryResult = await executeWithWheels(
+  "import six\nprint(six.__version__)",
+  [archive],
+  signal,
+);
+assert.deepEqual(libraryResult, {
+  stdout: "1.17.0\n",
+  exitCode: 0,
+  stderr: "",
+});
+assert.notEqual((await run("import six")).exitCode, 0);

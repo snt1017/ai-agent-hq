@@ -4,6 +4,7 @@ import { Fault, type Provider } from "@ai-hq/core";
 import {
   db,
   registry,
+  decideLibrary,
   tasks,
   createIntegration,
   grantIntegration,
@@ -19,7 +20,23 @@ import { fixture } from "./fixture";
 const testProvider: Provider = {
   ...fixture,
   async *generate(input) {
-    if (input.instructions.startsWith("Select one data source")) {
+    if (
+      input.instructions.startsWith("Review a Python library request as Atlas")
+    ) {
+      yield {
+        text: input.messages[0].content.includes("uncertain")
+          ? "ESCALATE"
+          : "APPROVE",
+      };
+    } else if (input.messages.at(-1)?.content.startsWith("/run review")) {
+      yield {
+        text:
+          "# hq-requires: six==1.17.0\nimport six\nprint(six.__version__)" +
+          (input.messages.at(-1)?.content.includes("uncertain")
+            ? " # uncertain"
+            : ""),
+      };
+    } else if (input.instructions.startsWith("Select one data source")) {
       const list = JSON.parse(input.instructions.split("Sources: ")[1]);
       yield {
         text:
@@ -82,6 +99,70 @@ try {
   await assert.rejects(
     runGrantedPython("unassigned", agentId, allowed.id, "print(1)", signal),
     /run_interrupted/,
+  );
+  await db.agent.update({
+    where: { id: "atlas" },
+    data: {
+      connectionId: agent.connectionId,
+      model: agent.model,
+      active: true,
+    },
+  });
+  const checked = await finish(
+    await tasks.assign(
+      agentId,
+      "/run review uncertain",
+      randomUUID(),
+      undefined,
+      false,
+    ),
+  );
+  assert.equal(checked.error, "python_library_pending");
+  const review = await db.pythonLibraryReview.findFirstOrThrow({
+    where: { execution: { taskId: checked.taskId } },
+  });
+  assert.equal(review.reason, "atlas_escalated");
+  await Promise.all([
+    decideLibrary(review.executionId, "deny"),
+    decideLibrary(review.executionId, "deny"),
+  ]);
+  await assert.rejects(
+    decideLibrary(review.executionId, "approve"),
+    /library_review_closed/,
+  );
+  assert.equal(
+    (
+      await db.pythonExecution.findUniqueOrThrow({
+        where: { id: review.executionId },
+      })
+    ).exitCode,
+    null,
+  );
+  const safe = await finish(
+    await tasks.assign(
+      agentId,
+      "/run review version",
+      randomUUID(),
+      undefined,
+      false,
+    ),
+  );
+  assert.equal(safe.state, "completed");
+  assert.equal(
+    (
+      await db.pythonExecution.findFirstOrThrow({
+        where: { taskId: safe.taskId },
+      })
+    ).stdout,
+    "1.17.0\n",
+  );
+  assert.equal(
+    (
+      await db.pythonLibraryReview.findFirstOrThrow({
+        where: { execution: { taskId: safe.taskId } },
+      })
+    ).state,
+    "atlas_approved",
   );
   await db.integrationGrant.delete({ where: { id: allowed.id } });
   await assert.rejects(

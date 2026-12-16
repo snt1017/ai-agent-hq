@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { chmod, rm } from "node:fs/promises";
+import { chmod, mkdtemp, writeFile, rm } from "node:fs/promises";
 
 const socket = "/run/hq-python/runner.sock";
 const limit = 32768;
-function execute(source, signal) {
+function execute(source, signal, wheelDir, count = 0) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
-    // Only the read-only standard library is preopened. No inherited environment or networking.
+    // Each guest sees the standard library and its own approved wheel directory.
     const child = spawn(
       "/opt/python/wasmtime",
       [
@@ -15,16 +15,24 @@ function execute(source, signal) {
         "-C",
         "cache=n",
         "-W",
-        "fuel=2000000000",
+        count ? "fuel=8000000000" : "fuel=2000000000",
         "-W",
         "max-memory-size=134217728",
         "--allow-precompiled",
         "--dir",
         "/opt/python/lib::/lib",
+        ...(wheelDir ? ["--dir", wheelDir + "::/wheels"] : []),
         "/opt/python/python.cwasm",
         "-I",
         "-B",
-        "-",
+        ...(count
+          ? [
+              "-c",
+              "import sys; sys.path.extend([f'/wheels/{i}.whl' for i in range(" +
+                count +
+                ")]); exec(compile(sys.stdin.buffer.read(), '<stdin>', 'exec'))",
+            ]
+          : ["-"]),
       ],
       { env: {}, stdio: ["pipe", "pipe", "pipe"] },
     );
@@ -67,6 +75,11 @@ function execute(source, signal) {
     child.stdin.end(source);
   });
 }
+async function cleanupWheels(directory) {
+  if (!directory) return;
+  await chmod(directory, 0o700);
+  await rm(directory, { recursive: true, force: true });
+}
 const probe = await execute(
   "from math import isqrt\nprint(isqrt(49))",
   new AbortController().signal,
@@ -76,7 +89,10 @@ if (probe.exitCode !== 0 || probe.stdout !== "7\n")
 await rm(socket, { force: true });
 let busy = false;
 const server = createServer(async (req, res) => {
-  if (req.method !== "POST" || req.url !== "/python") {
+  if (
+    req.method !== "POST" ||
+    !["/python", "/python/wheels"].includes(req.url)
+  ) {
     res.writeHead(404).end();
     return;
   }
@@ -85,6 +101,8 @@ const server = createServer(async (req, res) => {
     return;
   }
   busy = true;
+  let wheelDir;
+  const withWheels = req.url === "/python/wheels";
   const stop = new AbortController();
   res.once("close", () => stop.abort());
   try {
@@ -92,7 +110,7 @@ const server = createServer(async (req, res) => {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > limit) {
+      if (size > (withWheels ? 6 * 1024 * 1024 : limit)) {
         res.writeHead(413).end();
         return;
       }
@@ -102,13 +120,43 @@ const server = createServer(async (req, res) => {
       res.writeHead(400).end();
       return;
     }
-    const result = await execute(Buffer.concat(parts), stop.signal);
+    let source = Buffer.concat(parts);
+    let count = 0;
+    if (withWheels) {
+      const job = JSON.parse(source.toString());
+      if (
+        typeof job.source !== "string" ||
+        Buffer.byteLength(job.source) > limit ||
+        !Array.isArray(job.wheels) ||
+        !job.wheels.length ||
+        job.wheels.length > 4 ||
+        job.wheels.some((w) => typeof w !== "string" || w.length > 1398104)
+      ) {
+        res.writeHead(400).end();
+        return;
+      }
+      source = Buffer.from(job.source);
+      count = job.wheels.length;
+      wheelDir = await mkdtemp("/tmp/job-");
+      for (const [i, wheel] of job.wheels.entries()) {
+        await writeFile(
+          wheelDir + "/" + i + ".whl",
+          Buffer.from(wheel, "base64"),
+          { mode: 0o400 },
+        );
+      }
+    }
+    if (wheelDir) await chmod(wheelDir, 0o500);
+    const result = await execute(source, stop.signal, wheelDir, count);
+    await cleanupWheels(wheelDir);
+    wheelDir = undefined;
     res
       .writeHead(200, { "Content-Type": "application/json" })
       .end(JSON.stringify(result));
   } catch {
     res.writeHead(503).end();
   } finally {
+    await cleanupWheels(wheelDir);
     busy = false;
   }
 });

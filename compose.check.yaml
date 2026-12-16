@@ -24,6 +24,7 @@ services:
   checks:
     build: { context: ., target: checks }
     image: ai-hq-checks:local
+    volumes: [python-socket:/run/hq-python:ro]
     environment:
       SETUP_TOKEN: ${SETUP_TOKEN}
       DATABASE_URL: ${DATABASE_URL:-postgresql://hq:${POSTGRES_PASSWORD}@postgres:5432/hq}

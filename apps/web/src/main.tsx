@@ -422,6 +422,60 @@ function Workspace({
                       <pre>
                         <code>{execution.source}</code>
                       </pre>
+                      {execution.libraryReview && (
+                        <section
+                          className="library-review"
+                          aria-label={t("libraryReview")}
+                        >
+                          <strong>{t("libraryReview")}</strong>
+                          {execution.libraryReview.packages.map((w) => (
+                            <details key={w.pin}>
+                              <summary>{w.pin}</summary>
+                              <small>{w.filename}</small>
+                              <code>SHA-256 {w.sha256}</code>
+                              {w.advisories?.length ? (
+                                <p>
+                                  {t("pythonAdvisories", {
+                                    ids: w.advisories.join(", "),
+                                  })}
+                                </p>
+                              ) : null}
+                            </details>
+                          ))}
+                          <p>{t(execution.libraryReview.reason)}</p>
+                          {execution.libraryReview.state !==
+                            execution.libraryReview.reason && (
+                            <p>{t(execution.libraryReview.state)}</p>
+                          )}
+                          {execution.libraryReview.state === "pending" && (
+                            <div className="actions">
+                              {(["approve", "deny"] as const).map((action) => (
+                                <button
+                                  className="outline"
+                                  key={action}
+                                  onClick={() => {
+                                    void api(
+                                      "python-executions/" +
+                                        execution.id +
+                                        "/review",
+                                      "POST",
+                                      { decision: action },
+                                    )
+                                      .then(refresh)
+                                      .catch((e) => setErr(errorMessage(e)));
+                                  }}
+                                >
+                                  {t(
+                                    action === "approve"
+                                      ? "approveLibraries"
+                                      : "denyLibraries",
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+                      )}
                       {execution.exitCode !== null ? (
                         <>
                           <small>
@@ -436,6 +490,7 @@ function Workspace({
                         <p>
                           {t(
                             execution.error ??
+                              task.run.error ??
                               (task.run.state === "running"
                                 ? "running"
                                 : "pythonUnverified"),
@@ -444,7 +499,12 @@ function Workspace({
                       )}
                     </section>
                   ))}
-                  <p>{task.run.answer || t(task.run.error ?? "noResult")}</p>
+                  {task.run.answer && <p>{task.run.answer}</p>}
+                  {task.run.error ? (
+                    <p>{t(task.run.error)}</p>
+                  ) : (
+                    !task.run.answer && <p>{t("noResult")}</p>
+                  )}
                 </article>
               ))
             )}

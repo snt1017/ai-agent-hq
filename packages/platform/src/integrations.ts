@@ -70,6 +70,7 @@ export type GrantInput = {
   integrationId: string;
   objective?: string;
   intervalMinutes: number;
+  directorLibraries?: boolean;
   publicReply?: boolean;
   slackGrantId?: string;
 };
@@ -86,6 +87,9 @@ export async function grantIntegration(b: GrantInput) {
   const onDemandTool = capability === "python" || capability === "notify";
   const minutes = b.intervalMinutes;
   if (
+    (b.directorLibraries !== undefined &&
+      (typeof b.directorLibraries !== "boolean" ||
+        (b.directorLibraries && capability !== "python"))) ||
     !Number.isInteger(minutes) ||
     minutes < 0 ||
     minutes > 43200 ||
@@ -115,6 +119,7 @@ export async function grantIntegration(b: GrantInput) {
           : required(b.objective, "invalid_configuration", 1500),
         intervalMinutes: minutes,
         nextAt: minutes ? new Date(Date.now() + minutes * 60000) : null,
+        directorLibraries: b.directorLibraries === true,
         publicReply: b.publicReply === true,
         slackGrantId: b.slackGrantId || null,
       },

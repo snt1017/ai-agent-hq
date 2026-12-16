@@ -123,6 +123,7 @@ model Integration {
 }
 
 model IntegrationGrant {
+ directorLibraries Boolean @default(false)
  id String @id @default(uuid())
  agentId String
  agent Agent @relation(fields:[agentId], references:[id], onDelete:Cascade)
@@ -154,6 +155,7 @@ model TriageReceipt {
 }
 
 model PythonExecution {
+ libraryReview PythonLibraryReview?
  id String @id @default(uuid())
  taskId String
  task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
@@ -165,4 +167,14 @@ model PythonExecution {
  exitCode Int?
  error String?
  @@unique([taskId, agentId])
+}
+
+model PythonLibraryReview {
+ executionId String @id
+ execution PythonExecution @relation(fields:[executionId], references:[id], onDelete:Cascade)
+ grantId String
+ packages Json
+ state String
+ reason String
+ decidedAt DateTime?
 }

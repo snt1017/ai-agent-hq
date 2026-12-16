@@ -11,6 +11,7 @@ type Settings = {
     agentId: string;
     integrationId: string;
     intervalMinutes: number;
+    directorLibraries: boolean;
     objective: string;
     publicReply: boolean;
     slackGrantId: string | null;
@@ -227,6 +228,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
               objective: fd.get("objective"),
               intervalMinutes: Number(fd.get("minutes") || 0),
               publicReply: fd.has("reply"),
+              directorLibraries: fd.has("directorLibraries"),
               slackGrantId: fd.get("slack") || undefined,
             });
           }}
@@ -273,6 +275,12 @@ export function Integrations({ agents }: { agents: Agent[] }) {
               </label>
             </>
           )}
+          {capability(source) === "python" && (
+            <label className="check">
+              <input type="checkbox" name="directorLibraries" />
+              {t("directorLibraries")}
+            </label>
+          )}
           {capability(source) === "triage" && (
             <>
               <label>
@@ -312,6 +320,13 @@ export function Integrations({ agents }: { agents: Agent[] }) {
               {label(g.integrationId)}
             </strong>
             <small>
+              {capability(g.integrationId) === "python"
+                ? t(
+                    g.directorLibraries
+                      ? "directorLibraries"
+                      : "atlasLibraryPolicy",
+                  )
+                : ""}
               {g.objective}{" "}
               {g.intervalMinutes
                 ? t("everyMinutes", { minutes: g.intervalMinutes })

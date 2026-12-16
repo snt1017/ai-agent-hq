@@ -432,6 +432,9 @@ try {
     .getByLabel("Assigned agent")
     .selectOption({ label: "Sage" });
   await integrations
+    .getByLabel("Always ask the director about Python libraries")
+    .check();
+  await integrations
     .locator("form")
     .getByRole("button", { name: "Grant access" })
     .click();
@@ -486,6 +489,26 @@ try {
     .getByRole("button", { name: /^Ada (Available|Spoke with Sage)$/ })
     .click();
   await expect(evidence.getByLabel("stdout")).toHaveText("211");
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Ask Sage to use the six library");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    custom.getByRole("button", { name: "Approve and run" }),
+  ).toBeVisible({ timeout: 30000 });
+  await custom.reload();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Blocked|Spoke with Sage)$/i })
+    .click();
+  const review = custom.getByRole("region", { name: "Python library request" });
+  await expect(review).toContainText("six==1.17.0");
+  await review.getByRole("button", { name: "Approve and run" }).click();
+  await expect(
+    custom
+      .locator(".python-execution")
+      .filter({ has: review })
+      .getByLabel("stdout"),
+  ).toHaveText("1.17.0", { timeout: 30000 });
   await custom.getByRole("button", { name: "Close", exact: true }).click();
   await custom
     .getByRole("button", { name: "Connections", exact: true })

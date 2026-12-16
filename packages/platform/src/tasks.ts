@@ -95,6 +95,9 @@ export const taskView = {
     select: {
       id: true,
       agentName: true,
+      libraryReview: {
+        select: { state: true, reason: true, packages: true, decidedAt: true },
+      },
       source: true,
       stdout: true,
       stderr: true,
