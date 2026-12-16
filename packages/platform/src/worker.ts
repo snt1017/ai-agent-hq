@@ -2,6 +2,7 @@ import { Queue, Worker } from "bullmq";
 import { db, event } from "./database";
 import { env } from "./secrets";
 import { runTask } from "./inference";
+import { scheduleIntegrations } from "./integrations";
 export function startWorker() {
   const url = new URL(env("VALKEY_URL"));
   if (
@@ -26,10 +27,17 @@ export function startWorker() {
   worker.on("error", () => console.error("worker_connection_error"));
   queue.on("error", () => console.error("queue_connection_error"));
   let busy = false;
+  let nextScheduleCheck = 0;
   async function dispatch() {
     if (busy) return;
     busy = true;
     try {
+      if (Date.now() >= nextScheduleCheck) {
+        nextScheduleCheck = Date.now() + 10000;
+        await scheduleIntegrations().catch(() =>
+          console.error("schedule_unavailable"),
+        );
+      }
       const stale = {
         state: "running",
         heartbeat: { lt: new Date(Date.now() - 60000) },

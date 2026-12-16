@@ -55,3 +55,5 @@ This builds an isolated Compose project, checks code and docs, runs provider con
 - [Prioritized product backlog](docs/backlog.md) · [OpenAI, Anthropic and xAI capability review](docs/competitive-review.md)
 - [Roadmap and validation status](docs/progress.md)
 - [Security policy](SECURITY.md) · [Apache-2.0 license](LICENSE)
+
+Connect a custom API, data source or service desk in **Connections → Tool integrations**. Grant access per agent and run reports on demand or at a fixed interval. [Web setup and examples](docs/tool-integrations.md).

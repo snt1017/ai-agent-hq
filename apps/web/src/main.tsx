@@ -1,3 +1,4 @@
+import { Integrations } from "./integrations";
 import { Preferences } from "./preferences";
 import React, {
   useCallback,
@@ -674,6 +675,7 @@ function Workspace({
               ))}
             </div>
           )}
+          {tab === "connections" && <Integrations agents={agents} />}
           {tab === "activity" && (
             <section className="panel">
               <div className="panelhead">

@@ -1,0 +1,11 @@
+{
+  "name": "@ai-hq/postgres-report",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@ai-hq/core": "workspace:*",
+    "postgres": "3.4.7"
+  }
+}

@@ -10,7 +10,11 @@ import { db, event } from "./database";
 import { registry } from "./registry";
 import { unseal } from "./secrets";
 
-async function collect(provider: Provider, input: Generation, limit: number) {
+export async function collect(
+  provider: Provider,
+  input: Generation,
+  limit: number,
+) {
   let text = "";
   let inputTokens: number | undefined, outputTokens: number | undefined;
   for await (const chunk of provider.generate(input)) {

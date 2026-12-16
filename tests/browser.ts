@@ -48,6 +48,39 @@ try {
     }
   }
   await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: "Add integration" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Operations API");
+  await page.getByLabel("API origin").fill("https://api.example.test");
+  await page.getByLabel("Operation name").fill("orders");
+  await page.getByLabel("Path and query").fill("/orders");
+  await page.getByRole("button", { name: "Add endpoint" }).click();
+  await page.getByLabel("Operation name").nth(1).fill("totals");
+  await page.getByLabel("Path and query").nth(1).fill("/totals");
+  await page.getByLabel("Credential header").fill("X-API-Key");
+  await page.getByLabel("Header value").fill("test-secret-browser");
+  await page.getByRole("button", { name: "Save integration" }).click();
+  await expect(page.getByText("Operations API", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await page.getByLabel("Assigned agent").selectOption("atlas");
+  await page
+    .getByLabel("Report or triage instructions")
+    .fill("Weekly order report");
+  await page
+    .locator(".integrations form")
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await expect(page.getByText("Atlas · Operations API")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(page.getByText("Atlas · Operations API")).toBeVisible();
+  const settings = await (
+    await page.request.get(new URL("/api/v1/integrations", page.url()).href)
+  ).text();
+  assert.ok(!settings.includes("test-secret-browser"));
+  await page.getByRole("button", { name: "Revoke access" }).click();
+  await expect(page.getByText("Atlas · Operations API")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole("button", { name: "New connection", exact: true })
     .click();

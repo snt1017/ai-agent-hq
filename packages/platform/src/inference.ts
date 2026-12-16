@@ -5,6 +5,8 @@ import { db, event } from "./database";
 import { unseal } from "./secrets";
 import { registry } from "./registry";
 import { executeApproved, executePython, pythonSource } from "./sandbox";
+import { integrationAdapter } from "./integrations";
+import { integrationForTask, executeIntegration } from "./integration-runs";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
@@ -55,6 +57,7 @@ export async function runTask(runId: string) {
     const past = await db.task.findMany({
       where: {
         agentId: run.task.agentId,
+        usedIntegration: false,
         createdAt: { lt: run.task.createdAt },
         run: { state: "completed", connectionId: conn.id },
       },
@@ -108,52 +111,63 @@ export async function runTask(runId: string) {
       messages,
       signal,
     };
-    const peer = run.task.consultation;
-    const decision = peer
-      ? await consult(peer, provider, input)
-      : run.task.autoConsult
-        ? await chooseColleague(run.task, provider, input)
-        : undefined;
-    if (decision) {
-      messages.push(...decision.messages);
-      inputTokens = decision.inputTokens;
-      outputTokens = decision.outputTokens;
-    }
-    input.instructions = await preferenceInstructions(
-      run.task.agentId,
-      conn.id,
-      run.instructions,
-    );
-    if (execute)
-      input.instructions +=
-        "\nGenerate only a standalone Python 3 program for the current /run request. Use the standard library. Print the result. The program runs offline.";
-    for await (const chunk of provider.generate(input)) {
-      if ("text" in chunk) {
-        answer += chunk.text;
-        buffer += chunk.text;
-        if (answer.length > 1000000) throw new Fault("output_limit");
-        if (Date.now() - lastFlush > 150) await flush();
-      } else {
-        if (chunk.inputTokens !== undefined)
-          inputTokens = (decision?.inputTokens ?? 0) + chunk.inputTokens;
-        if (chunk.outputTokens !== undefined)
-          outputTokens = (decision?.outputTokens ?? 0) + chunk.outputTokens;
-      }
-    }
+    const grant = await integrationForTask(run.task, provider, input);
     let executionError: string | undefined;
-    if (execute) {
-      await flush();
-      const result = await executePython(pythonSource(answer), signal);
-      const report =
-        "\n\nSandbox exit code: " +
-        result.exitCode +
-        "\nstdout:\n" +
-        result.stdout +
-        "\nstderr:\n" +
-        result.stderr;
-      answer += report;
-      buffer += report;
-      if (result.exitCode !== 0) executionError = "sandbox_program_failed";
+    if (grant) {
+      try {
+        answer = await executeIntegration(run.task, grant, provider, input);
+      } catch (e) {
+        if (e instanceof Fault) throw e;
+        throw new Fault("integration_failed");
+      }
+      buffer = answer;
+    } else {
+      const peer = run.task.consultation;
+      const decision = peer
+        ? await consult(peer, provider, input)
+        : run.task.autoConsult
+          ? await chooseColleague(run.task, provider, input)
+          : undefined;
+      if (decision) {
+        messages.push(...decision.messages);
+        inputTokens = decision.inputTokens;
+        outputTokens = decision.outputTokens;
+      }
+      input.instructions = await preferenceInstructions(
+        run.task.agentId,
+        conn.id,
+        run.instructions,
+      );
+      if (execute)
+        input.instructions +=
+          "\nGenerate only a standalone Python 3 program for the current /run request. Use the standard library. Print the result. The program runs offline.";
+      for await (const chunk of provider.generate(input)) {
+        if ("text" in chunk) {
+          answer += chunk.text;
+          buffer += chunk.text;
+          if (answer.length > 1000000) throw new Fault("output_limit");
+          if (Date.now() - lastFlush > 150) await flush();
+        } else {
+          if (chunk.inputTokens !== undefined)
+            inputTokens = (decision?.inputTokens ?? 0) + chunk.inputTokens;
+          if (chunk.outputTokens !== undefined)
+            outputTokens = (decision?.outputTokens ?? 0) + chunk.outputTokens;
+        }
+      }
+      if (execute) {
+        await flush();
+        const result = await executePython(pythonSource(answer), signal);
+        const report =
+          "\n\nSandbox exit code: " +
+          result.exitCode +
+          "\nstdout:\n" +
+          result.stdout +
+          "\nstderr:\n" +
+          result.stderr;
+        answer += report;
+        buffer += report;
+        if (result.exitCode !== 0) executionError = "sandbox_program_failed";
+      }
     }
     await flush();
     if (executionError) throw new Fault(executionError);
@@ -170,10 +184,14 @@ export async function runTask(runId: string) {
         },
       });
       if (!c.count) return;
-      await tx.connection.update({
-        where: { id: conn.id },
-        data: { verifiedAt: new Date(), verifiedModel: run.model },
-      });
+      if (
+        !grant ||
+        integrationAdapter(grant.integration.kind).capability === "report"
+      )
+        await tx.connection.update({
+          where: { id: conn.id },
+          data: { verifiedAt: new Date(), verifiedModel: run.model },
+        });
       await event(tx, run.taskId, "completed");
     });
   } catch (e) {

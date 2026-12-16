@@ -17,6 +17,9 @@ compose up -d --wait web worker mcp postgres valkey
 compose run --rm --no-deps checks pnpm exec tsx tests/browser.ts
 compose run --rm --no-deps checks pnpm exec tsx apps/mcp-server/smoke.ts
 compose stop worker
+compose up -d --wait mongo-test
+compose exec -T mongo-test mongosh --quiet --eval 'db.getSiblingDB("reports").orders.insertOne({total:42,privateNote:"hidden"})' >/dev/null
+compose run --rm --no-deps checks pnpm exec tsx tests/integration-workflows.ts
 compose run --rm --no-deps checks pnpm exec tsx tests/recovery.ts prepare
 compose restart postgres valkey api
 compose start worker
