@@ -7,10 +7,12 @@ import { registry } from "./registry";
 import { executeApproved, executePython, pythonSource } from "./sandbox";
 import { integrationAdapter } from "./integrations";
 import { integrationForTask, executeIntegration } from "./integration-runs";
+import { inputNames } from "./task-files";
 import type { Wheel } from "./python-wheels";
 import {
   executeStored,
   libraryInstructions,
+  reportInstructions,
   requestedPython,
   pythonToolInstructions,
   pythonGrant,
@@ -152,15 +154,17 @@ export async function runTask(runId: string) {
           answer,
       };
     }
+    const attached = await inputNames(run.taskId);
     const provider = registry.get(run.provider);
     const input = {
       config: unseal(conn.encrypted),
       model: run.model,
-      instructions: run.instructions,
+      instructions: run.instructions + attached,
       messages,
       signal,
     };
-    const grant = await integrationForTask(run.task, provider, input);
+    const grant =
+      !attached && (await integrationForTask(run.task, provider, input));
     let executionError: string | undefined;
     if (grant) {
       try {
@@ -187,10 +191,15 @@ export async function runTask(runId: string) {
         conn.id,
         run.instructions,
       );
+      if (attached && !decision?.messages.length && !permission)
+        throw new Fault("python_access_required");
+      input.instructions += attached;
       if (execute)
         input.instructions +=
           "\nGenerate only a standalone Python 3 program for the current /run request. Print the result. The program runs offline." +
-          (permission ? libraryInstructions : " Use the standard library.");
+          (permission
+            ? libraryInstructions + reportInstructions
+            : " Use the standard library.");
       else if (permission && !decision?.messages.length && !approved)
         input.instructions += pythonToolInstructions;
       for await (const chunk of provider.generate(input)) {
@@ -211,6 +220,8 @@ export async function runTask(runId: string) {
         : permission && !decision?.messages.length && !approved
           ? requestedPython(answer)
           : undefined;
+      if (attached && !generated && !decision?.messages.length)
+        throw new Fault("file_analysis_unexecuted");
       if (generated) {
         await flush();
         const source = generated;

@@ -73,7 +73,7 @@ services:
     init: true
     read_only: true
     network_mode: none
-    tmpfs: ["/tmp:size=8m,mode=1777,noexec,nosuid,nodev"]
+    tmpfs: ["/tmp:size=24m,nr_inodes=1024,mode=1777,noexec,nosuid,nodev"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 48

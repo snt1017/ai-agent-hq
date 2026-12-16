@@ -5,6 +5,7 @@ import {
 } from "../packages/platform/src/python-wheels";
 import {
   executeWithWheels,
+  executeWithFiles,
   wasiPython,
 } from "../packages/platform/src/sandbox";
 
@@ -39,3 +40,30 @@ assert.deepEqual(libraryResult, {
   stderr: "",
 });
 assert.notEqual((await run("import six")).exitCode, 0);
+
+const fileRun = (source: string) =>
+  executeWithFiles(source, [], [], AbortSignal.timeout(20000));
+assert.deepEqual(
+  (await fileRun("open('/outputs/empty.txt','w').close()")).files,
+  [{ name: "empty.txt", data: "" }],
+);
+assert.deepEqual(
+  (
+    await fileRun(
+      "import os\nassert not os.listdir('/outputs')\nassert not os.listdir('/inputs')",
+    )
+  ).files,
+  [],
+);
+assert.notEqual(
+  (await fileRun("import os\nos.mkdir('/outputs/nested')")).exitCode,
+  0,
+);
+assert.deepEqual(
+  (
+    await fileRun(
+      "open('/outputs/partial.txt','w').close()\nraise RuntimeError('stop')",
+    )
+  ).files,
+  [],
+);

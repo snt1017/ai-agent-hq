@@ -5,6 +5,7 @@ import {
   statedPreference,
 } from "@ai-hq/core";
 import { db, event } from "./database";
+import { decodeFiles, fileMetadata } from "./task-files";
 import { remember } from "./preferences";
 export const tasks = new TaskService({
   async enqueue(
@@ -13,17 +14,32 @@ export const tasks = new TaskService({
     requestId,
     peerId,
     autoConsult = peerId === undefined,
+    files = [],
   ) {
+    const inputs = decodeFiles(files);
     return db.$transaction(async (tx) => {
       const participants = peerId ? [agentId, peerId].sort() : [agentId];
       for (const id of participants)
         await tx.$queryRaw`SELECT id FROM "Agent" WHERE id=${id} FOR UPDATE`;
       const existing = await tx.task.findUnique({
         where: { requestId },
-        include: { consultation: { select: { peerId: true } } },
+        include: {
+          consultation: { select: { peerId: true } },
+          files: {
+            where: { executionId: null },
+            select: { name: true, digest: true },
+          },
+        },
       });
       if (existing) {
         if (
+          existing.files.length !== inputs.length ||
+          inputs.some(
+            (f) =>
+              !existing.files.some(
+                (old) => old.name === f.name && old.digest === f.digest,
+              ),
+          ) ||
           existing.agentId !== agentId ||
           existing.prompt !== prompt ||
           (existing.autoConsult !== null &&
@@ -59,6 +75,7 @@ export const tasks = new TaskService({
           autoConsult,
           requestId,
           run: { create: snapshot },
+          files: { create: inputs },
           consultation:
             peer && peerId
               ? {
@@ -88,6 +105,7 @@ export const tasks = new TaskService({
   },
 });
 export const taskView = {
+  files: { select: fileMetadata, orderBy: { name: "asc" } },
   id: true,
   agentId: true,
   prompt: true,

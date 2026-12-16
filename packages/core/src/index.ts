@@ -1,3 +1,4 @@
+import type { TaskFileInput } from "./task-files";
 export type Config = Record<string, string>;
 export type Field = {
   key: string;
@@ -129,6 +130,7 @@ export interface TaskStore {
     requestId: string,
     peerId?: string,
     autoConsult?: boolean,
+    files?: TaskFileInput[],
   ): Promise<{ id: string }>;
   cancel(id: string): Promise<void>;
 }
@@ -140,6 +142,7 @@ export class TaskService {
     requestId: string,
     peerId?: string,
     autoConsult?: boolean,
+    files?: TaskFileInput[],
   ) {
     if (
       autoConsult !== undefined &&
@@ -155,6 +158,7 @@ export class TaskService {
       required(requestId, "invalid_request_id", 128),
       peerId?.trim(),
       autoConsult ?? peerId === undefined,
+      files,
     );
   }
   cancel(id: string) {
@@ -187,3 +191,4 @@ export * from "./appearance";
 export * from "./preferences";
 export * from "./integrations";
 export { pythonLibraryRequest } from "./python-libraries";
+export * from "./task-files";

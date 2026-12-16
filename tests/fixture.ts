@@ -59,7 +59,19 @@ export const fixture: Provider = {
       messages.at(-1)?.content === "Use the six library"
     ) {
       yield {
-        text: "<run_python>\n# hq-requires: six==1.17.0\nimport six\nprint(six.__version__)\n</run_python>",
+        text: instructions.includes("sales.csv")
+          ? `<run_python>
+# hq-requires: six==1.17.0
+import six, csv
+from hq_reports import bar_chart, write_xlsx
+with open('/inputs/sales.csv') as f: rows = list(csv.DictReader(f))
+labels = [r['region'] for r in rows]
+values = [int(r['sales']) for r in rows]
+write_xlsx('/outputs/summary.xlsx', [['Region','Sales'], *zip(labels,values)])
+bar_chart('/outputs/chart.svg', labels, values, 'Sales')
+print(six.__version__)
+</run_python>`
+          : "<run_python>\n# hq-requires: six==1.17.0\nimport six\nprint(six.__version__)\n</run_python>",
       };
       return;
     }

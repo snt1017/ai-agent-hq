@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { chmod, mkdtemp, writeFile, rm } from "node:fs/promises";
 
+import { prepareFiles, collectFiles } from "./job-files.mjs";
+
 const socket = "/run/hq-python/runner.sock";
 const limit = 32768;
-function execute(source, signal, wheelDir, count = 0) {
+function execute(source, signal, wheelDir, count = 0, workDir) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     // Each guest sees the standard library and its own approved wheel directory.
@@ -15,13 +17,21 @@ function execute(source, signal, wheelDir, count = 0) {
         "-C",
         "cache=n",
         "-W",
-        count ? "fuel=8000000000" : "fuel=2000000000",
+        count || workDir ? "fuel=8000000000" : "fuel=2000000000",
         "-W",
         "max-memory-size=134217728",
         "--allow-precompiled",
         "--dir",
         "/opt/python/lib::/lib",
         ...(wheelDir ? ["--dir", wheelDir + "::/wheels"] : []),
+        ...(workDir
+          ? [
+              "--dir",
+              workDir + "/inputs::/inputs",
+              "--dir",
+              workDir + "/outputs::/outputs",
+            ]
+          : []),
         "/opt/python/python.cwasm",
         "-I",
         "-B",
@@ -91,7 +101,7 @@ let busy = false;
 const server = createServer(async (req, res) => {
   if (
     req.method !== "POST" ||
-    !["/python", "/python/wheels"].includes(req.url)
+    !["/python", "/python/wheels", "/python/files"].includes(req.url)
   ) {
     res.writeHead(404).end();
     return;
@@ -102,6 +112,8 @@ const server = createServer(async (req, res) => {
   }
   busy = true;
   let wheelDir;
+  let workDir;
+  const withFiles = req.url === "/python/files";
   const withWheels = req.url === "/python/wheels";
   const stop = new AbortController();
   res.once("close", () => stop.abort());
@@ -110,7 +122,10 @@ const server = createServer(async (req, res) => {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > (withWheels ? 6 * 1024 * 1024 : limit)) {
+      if (
+        size >
+        (withFiles ? 13 * 1024 * 1024 : withWheels ? 6 * 1024 * 1024 : limit)
+      ) {
         res.writeHead(413).end();
         return;
       }
@@ -122,13 +137,13 @@ const server = createServer(async (req, res) => {
     }
     let source = Buffer.concat(parts);
     let count = 0;
-    if (withWheels) {
+    if (withWheels || withFiles) {
       const job = JSON.parse(source.toString());
       if (
         typeof job.source !== "string" ||
         Buffer.byteLength(job.source) > limit ||
         !Array.isArray(job.wheels) ||
-        !job.wheels.length ||
+        (!withFiles && !job.wheels.length) ||
         job.wheels.length > 4 ||
         job.wheels.some((w) => typeof w !== "string" || w.length > 1398104)
       ) {
@@ -137,7 +152,11 @@ const server = createServer(async (req, res) => {
       }
       source = Buffer.from(job.source);
       count = job.wheels.length;
-      wheelDir = await mkdtemp("/tmp/job-");
+      if (withFiles) {
+        workDir = await mkdtemp("/tmp/files-");
+        await prepareFiles(workDir, job.inputs);
+      }
+      if (count) wheelDir = await mkdtemp("/tmp/job-");
       for (const [i, wheel] of job.wheels.entries()) {
         await writeFile(
           wheelDir + "/" + i + ".whl",
@@ -147,7 +166,24 @@ const server = createServer(async (req, res) => {
       }
     }
     if (wheelDir) await chmod(wheelDir, 0o500);
-    const result = await execute(source, stop.signal, wheelDir, count);
+    const result = await execute(source, stop.signal, wheelDir, count, workDir);
+    if (withFiles) {
+      result.files = [];
+      if (result.exitCode === 0) {
+        try {
+          result.files = await collectFiles(workDir);
+        } catch {
+          result.exitCode = 1;
+          result.stderr +=
+            "\nOutput collection failed. Use up to six regular files in /outputs, totalling at most 5 MiB.";
+        }
+      }
+    }
+    if (workDir) {
+      await chmod(workDir + "/inputs", 0o700);
+      await rm(workDir, { recursive: true, force: true });
+      workDir = undefined;
+    }
     await cleanupWheels(wheelDir);
     wheelDir = undefined;
     res
@@ -156,6 +192,10 @@ const server = createServer(async (req, res) => {
   } catch {
     res.writeHead(503).end();
   } finally {
+    if (workDir) {
+      await chmod(workDir + "/inputs", 0o700).catch(() => {});
+      await rm(workDir, { recursive: true, force: true });
+    }
     await cleanupWheels(wheelDir);
     busy = false;
   }

@@ -43,3 +43,13 @@ When the worker records a question, the initiating character visits the colleagu
 Select an agent and open **Saved preferences** in its conversation. Enter a preference there in any language, or send a direct chat message such as “I prefer short status reports” or “Me gusta que uses listas cortas.” Explicit reminders beginning with “Remember that” or “Recuerda que” also work. Chat recognition checks the opening sentence for English and Spanish preference phrases. Use the form to save longer wording verbatim. The list shows exactly what was saved. Use **Forget** to remove an entry or replace it with an updated preference.
 
 Preferences are stored in PostgreSQL per agent and model connection. Returning to the same connection restores its list. Each list supports 20 entries of up to 500 characters each. Saving takes effect when the task is accepted and survives failed model calls, restarts and backup restoration. The worker includes saved preferences in direct answers and in that agent's answers to colleague questions, independently of recent chat history. Forgetting removes the standing instruction. Past conversations still contain their original messages.
+
+## Attach a file and download a report
+
+Open an agent's conversation and use **Attach files**. Select up to six files totalling 5 MiB, enter a request, and send. For example, attach the [regional sales CSV](examples/regional-sales.csv) and ask Atlas to delegate to Mímir: “Sum sales by region and return an Excel workbook and a bar chart.” Give the executing agent a Python sandbox grant under **Connections**. You can also ask that agent to generate files from a prompt alone.
+
+The conversation keeps the original uploads. After successful execution, each output appears under the executing agent’s Python entry with a download link. Chart images also have previews. The files and their names persist in PostgreSQL across page reloads, restarts and database backups. Downloads require a director session.
+
+Only files from the current task are mounted at `/inputs`. The model receives a list of their names and sizes and can generate code to analyze the bytes inside Python. Printed results can reach the configured model. Attach a file again to use it in a new task. Agents can write up to six regular files totalling 5 MiB under `/outputs`. Each execution gets new directories. Library approval resumes the same task with its original uploads.
+
+The sandbox includes `hq_reports.write_xlsx(path, rows)` for a single-sheet Excel workbook and `hq_reports.bar_chart(path, labels, values, title)` for an SVG chart. Code can also generate other file formats supported by this interpreter. Uploading a file preserves its bytes. Reading a specialized format may require a compatible Python library.

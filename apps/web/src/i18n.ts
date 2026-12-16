@@ -1,4 +1,13 @@
 export const en = {
+  file_analysis_unexecuted:
+    "The model did not execute Python on the attached files.",
+  attachFiles: "Attach files",
+  removeFile: "Remove {{name}}",
+  downloadFile: "Download {{name}}",
+  reviewFiles: "Analyze the attached files and summarize what they contain.",
+  invalid_task_files:
+    "Choose up to six files with distinct, valid names, totalling at most 5 MiB.",
+  file_read_failed: "This file could not be read. Select it again.",
   "python-wasi": "Python sandbox",
   pythonEvidence: "Python execution · {{name}}",
   pythonExit: "Exit code {{code}}",

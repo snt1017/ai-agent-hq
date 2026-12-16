@@ -36,6 +36,7 @@ export type Provider = {
   fields: Field[];
 };
 export type Task = {
+  files: import("./files").SavedFile[];
   pythonExecutions: {
     id: string;
     agentName: string;

@@ -1,3 +1,4 @@
+import { FilePicker, FileLinks, readAttachment } from "./files";
 import { Integrations } from "./integrations";
 import { Preferences } from "./preferences";
 import React, {
@@ -186,6 +187,7 @@ function Workspace({
     [allowedPeer, setAllowedPeer] = useState({ agentId: "", peerId: "" }),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const [customizing, setCustomizing] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const closeInspector = () => setInspecting(false);
@@ -203,6 +205,7 @@ function Workspace({
     autoConsult: boolean;
     prompt: string;
     requestId: string;
+    files: File[];
   } | null>(null);
   const epoch = useRef(0);
   const replayCursor = useRef<number | null>(null);
@@ -306,19 +309,21 @@ function Workspace({
   }
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!agent || !message.trim() || busy) return;
+    if (!agent || (!message.trim() && !files.length) || busy) return;
     setBusy(true);
     setErr("");
     try {
       if (
         submission.current?.agentId !== agent.id ||
         submission.current.prompt !== message ||
+        submission.current.files !== files ||
         submission.current.peerId !== peerId ||
         submission.current.autoConsult !== autoConsult
       ) {
         submission.current = {
           agentId: agent.id,
           prompt: message,
+          files,
           peerId,
           autoConsult,
           requestId: Array.from(
@@ -327,9 +332,14 @@ function Workspace({
           ).join(""),
         };
       }
-      await api("tasks", "POST", submission.current);
+      await api("tasks", "POST", {
+        ...submission.current,
+        prompt: message.trim() || t("reviewFiles"),
+        files: await Promise.all(files.map(readAttachment)),
+      });
       submission.current = null;
       setMessage("");
+      setFiles([]);
       setAllowedPeer({ agentId: "", peerId: "" });
       await refresh();
     } catch (e) {
@@ -349,6 +359,7 @@ function Workspace({
               setSelected(a.id);
               setTab("desk");
               setMessage("");
+              setFiles([]);
             }}
           >
             <Avatar agent={a} />
@@ -396,6 +407,7 @@ function Workspace({
                 <article key={task.id}>
                   <small>{t("you")}</small>
                   <p>{task.prompt}</p>
+                  <FileLinks files={task.files.filter((f) => !f.executionId)} />
                   <small>
                     {agent.name} · {t(task.run.state)}
                   </small>
@@ -476,6 +488,11 @@ function Workspace({
                           )}
                         </section>
                       )}
+                      <FileLinks
+                        files={task.files.filter(
+                          (f) => f.executionId === execution.id,
+                        )}
+                      />
                       {execution.exitCode !== null ? (
                         <>
                           <small>
@@ -537,6 +554,12 @@ function Workspace({
                 </select>
               </label>
             )}
+            <FilePicker
+              files={files}
+              onChange={setFiles}
+              onError={setErr}
+              disabled={!agent.active || busy}
+            />
             <textarea
               aria-label={t("message")}
               placeholder={t("placeholder")}
@@ -561,7 +584,9 @@ function Workspace({
               ) : (
                 <button
                   className="primary"
-                  disabled={!agent.active || busy || !message.trim()}
+                  disabled={
+                    !agent.active || busy || (!message.trim() && !files.length)
+                  }
                 >
                   <Send size={14} />
                   {t("send")}
@@ -660,6 +685,7 @@ function Workspace({
                     if (selected !== a.id) {
                       setLog([]);
                       setMessage("");
+                      setFiles([]);
                     }
                     setSelected(a.id);
                     setInspecting(true);

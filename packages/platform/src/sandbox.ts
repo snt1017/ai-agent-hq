@@ -1,5 +1,5 @@
 import { request } from "node:http";
-import { Fault, type PythonExecutor } from "@ai-hq/core";
+import { Fault, type TaskFileInput, type PythonExecutor } from "@ai-hq/core";
 
 export function pythonSource(answer: string) {
   const match = /^\s*```(?:python|py)\s*\n([\s\S]*?)\n```\s*$/i.exec(answer);
@@ -22,7 +22,12 @@ async function submit(
   path: string,
   body: string,
   signal: AbortSignal,
-): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+): Promise<{
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  files?: TaskFileInput[];
+}> {
   if (!socketPath) throw new Fault("sandbox_unavailable");
   return new Promise((resolve, reject) => {
     const fail = () => reject(new Fault("sandbox_unavailable"));
@@ -34,7 +39,9 @@ async function submit(
         res.on("error", fail);
         res.on("data", (chunk) => {
           body += chunk;
-          if (body.length > 524288)
+          if (
+            body.length > (path === "/python/files" ? 8 * 1024 * 1024 : 524288)
+          )
             call.destroy(new Error("Response too large"));
         });
         res.on("end", () => {
@@ -80,6 +87,20 @@ export function executeWithWheels(
     process.env.HQ_WASI_SOCKET,
     "/python/wheels",
     JSON.stringify({ source, wheels }),
+    signal,
+  );
+}
+
+export function executeWithFiles(
+  source: string,
+  wheels: string[],
+  inputs: TaskFileInput[],
+  signal: AbortSignal,
+) {
+  return submit(
+    process.env.HQ_WASI_SOCKET,
+    "/python/files",
+    JSON.stringify({ source, wheels, inputs }),
     signal,
   );
 }
