@@ -436,6 +436,35 @@ try {
     .getByRole("button", { name: "Grant access" })
     .click();
   await expect(integrations.getByText("Sage · Local Python")).toBeVisible();
+  const previousViewport = custom.viewportSize()!;
+  for (const width of [360, 1280, 2048]) {
+    await custom.setViewportSize({ width, height: 800 });
+    const panel = (await integrations.boundingBox())!;
+    const row = integrations
+      .locator(".integration-source")
+      .filter({ hasText: "Sage · Local Python" });
+    const title = (await row.locator("strong").boundingBox())!;
+    const revoke = (await row
+      .getByRole("button", { name: "Revoke access" })
+      .boundingBox())!;
+    assert.ok(title.x - panel.x >= 14);
+    assert.ok(panel.x + panel.width - revoke.x - revoke.width >= 14);
+    assert.ok(
+      title.x + title.width <= revoke.x || title.y + title.height <= revoke.y,
+    );
+    assert.ok(revoke.height >= (width === 360 ? 44 : 32));
+    const card = (await custom
+      .locator(".connection-card")
+      .first()
+      .boundingBox())!;
+    assert.ok(card.width < 500 && card.x >= 0 && card.x + card.width <= width);
+    assert.ok(
+      await custom.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+  }
+  await custom.setViewportSize(previousViewport);
   await custom.getByRole("button", { name: "The studio", exact: true }).click();
   await custom
     .getByRole("button", { name: /^Ada (Available|Spoke with Vale)$/ })

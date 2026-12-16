@@ -1,6 +1,6 @@
 # Connect an agent to tools from the office
 
-Sign in as director, open **Connections**, and find **Tool integrations**. Model connections choose the model that answers. Tool integrations grant an agent access to a specific data source or destination. Setup takes place in the browser.
+Sign in as director, open **Connections**, and find **Tool integrations**. Model connections choose the model that answers. Tool integrations grant an agent access to a specific data source or destination. Each model card shows its verification status and last verified model when available. Under **Tool integrations**, use the actions beside a tool to grant access or delete it. Under **Agent access**, each row identifies the agent and tool covered by that grant.
 
 ## Connect a custom API and schedule a report
 

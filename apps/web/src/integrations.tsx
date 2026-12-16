@@ -63,6 +63,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
       <div className="panelhead">
         <h2>{t("toolIntegrations")}</h2>
         <button
+          className="outline"
           onClick={() => {
             setMode(mode === "create" ? "" : "create");
             setError("");
@@ -144,6 +145,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
                     </label>
                     {paths.length > 1 && (
                       <button
+                        className="outline"
                         type="button"
                         onClick={() =>
                           setPaths(paths.filter((_, j) => j !== i))
@@ -156,6 +158,7 @@ export function Integrations({ agents }: { agents: Agent[] }) {
                 ))}
                 {paths.length < 8 && (
                   <button
+                    className="outline"
                     type="button"
                     onClick={() => setPaths([...paths, { name: "", path: "" }])}
                   >
@@ -182,28 +185,34 @@ export function Integrations({ agents }: { agents: Agent[] }) {
       )}
       {data?.integrations.map((s) => (
         <div className="integration-source" key={s.id}>
-          <strong>{s.name}</strong>
-          <small>{t(s.kind)}</small>
-          <button
-            disabled={busy}
-            onClick={() => {
-              setSource(s.id);
-              setAgent("");
-              setMode("grant");
-              setError("");
-            }}
-          >
-            {t("grantAccess")}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(t("removeIntegrationConfirm")))
-                void change("integrations/" + s.id, "DELETE");
-            }}
-          >
-            {t("removeIntegration")}
-          </button>
+          <div className="integration-details">
+            <strong>{s.name}</strong>
+            <small>{t(s.kind)}</small>
+          </div>
+          <div className="integration-actions">
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => {
+                setSource(s.id);
+                setAgent("");
+                setMode("grant");
+                setError("");
+              }}
+            >
+              {t("grantAccess")}
+            </button>
+            <button
+              className="outline destructive"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t("removeIntegrationConfirm")))
+                  void change("integrations/" + s.id, "DELETE");
+              }}
+            >
+              {t("removeIntegration")}
+            </button>
+          </div>
         </div>
       ))}
       {mode === "grant" && (
@@ -297,39 +306,49 @@ export function Integrations({ agents }: { agents: Agent[] }) {
       {!!data?.grants.length && <h3>{t("agentAccess")}</h3>}
       {data?.grants.map((g) => (
         <div className="integration-source" key={g.id}>
-          <strong>
-            {agents.find((a) => a.id === g.agentId)?.name ?? g.agentId} ·{" "}
-            {label(g.integrationId)}
-          </strong>
-          <small>
-            {g.objective}{" "}
-            {g.intervalMinutes
-              ? t("everyMinutes", { minutes: g.intervalMinutes })
-              : ""}{" "}
-            {g.publicReply ? t("publicReplyEnabled") : ""}{" "}
-            {g.slackGrantId ? t("slackEnabled") : ""}
-          </small>
-          {["report", "triage"].includes(capability(g.integrationId) ?? "") && (
+          <div className="integration-details">
+            <strong>
+              {agents.find((a) => a.id === g.agentId)?.name ?? g.agentId} ·{" "}
+              {label(g.integrationId)}
+            </strong>
+            <small>
+              {g.objective}{" "}
+              {g.intervalMinutes
+                ? t("everyMinutes", { minutes: g.intervalMinutes })
+                : ""}{" "}
+              {g.publicReply ? t("publicReplyEnabled") : ""}{" "}
+              {g.slackGrantId ? t("slackEnabled") : ""}
+            </small>
+          </div>
+          <div className="integration-actions">
+            {["report", "triage"].includes(
+              capability(g.integrationId) ?? "",
+            ) && (
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() =>
+                  void change(
+                    "integration-grants/" + g.id + "/run",
+                    "POST",
+                    { requestId: crypto.randomUUID() },
+                    "integrationQueued",
+                  )
+                }
+              >
+                {t("runNow")}
+              </button>
+            )}
             <button
+              className="outline destructive"
               disabled={busy}
               onClick={() =>
-                void change(
-                  "integration-grants/" + g.id + "/run",
-                  "POST",
-                  { requestId: crypto.randomUUID() },
-                  "integrationQueued",
-                )
+                void change("integration-grants/" + g.id, "DELETE")
               }
             >
-              {t("runNow")}
+              {t("revokeAccess")}
             </button>
-          )}
-          <button
-            disabled={busy}
-            onClick={() => void change("integration-grants/" + g.id, "DELETE")}
-          >
-            {t("revokeAccess")}
-          </button>
+          </div>
         </div>
       ))}
       {error && <p role="alert">{error}</p>}

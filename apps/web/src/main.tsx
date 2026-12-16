@@ -550,7 +550,9 @@ function Workspace({
         </div>
       </header>
       <main className={tab === "office" ? "content office-page" : "content"}>
-        <section className="body">
+        <section
+          className={tab === "connections" ? "body connections-page" : "body"}
+        >
           <div className="heading">
             <h1>{tab === "office" ? settings.officeTitle : t(tab)}</h1>
             <span className="workspace-live">
@@ -701,12 +703,20 @@ function Workspace({
                 </div>
               )}
               {links.map((c) => (
-                <section className="panel card" key={c.id}>
-                  <Network />
-                  <h2>{c.name}</h2>
-                  <p>{providers.find((p) => p.id === c.provider)?.name}</p>
-                  <Status state={c.verifiedAt ? "verified" : "neverVerified"} />
-                  {c.verifiedModel && <small>{c.verifiedModel}</small>}
+                <section className="panel connection-card" key={c.id}>
+                  <span className="connection-icon">
+                    <Network size={20} />
+                  </span>
+                  <div>
+                    <h2>{c.name}</h2>
+                    <p>{providers.find((p) => p.id === c.provider)?.name}</p>
+                  </div>
+                  <div className="connection-verification">
+                    <Status
+                      state={c.verifiedAt ? "verified" : "neverVerified"}
+                    />
+                    {c.verifiedModel && <small>{c.verifiedModel}</small>}
+                  </div>
                 </section>
               ))}
             </div>
