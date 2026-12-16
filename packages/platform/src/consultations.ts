@@ -10,7 +10,18 @@ import { db, event } from "./database";
 import { registry } from "./registry";
 import { unseal } from "./secrets";
 
-async function collect(provider: Provider, input: Generation, limit: number) {
+import {
+  pythonGrant,
+  pythonToolInstructions,
+  requestedPython,
+  runGrantedPython,
+} from "./python-tool";
+
+export async function collect(
+  provider: Provider,
+  input: Generation,
+  limit: number,
+) {
   let text = "";
   let inputTokens: number | undefined, outputTokens: number | undefined;
   for await (const chunk of provider.generate(input)) {
@@ -90,21 +101,35 @@ async function exchange(
   const conn = await db.connection.findUniqueOrThrow({
     where: { id: peer.connectionId },
   });
+  const grant = await pythonGrant(peer.peerId);
   const reply = await collect(
     registry.get(conn.provider),
     {
       config: unseal(conn.encrypted),
       model: peer.model,
-      instructions: await preferenceInstructions(
-        peer.peerId,
-        conn.id,
-        peer.instructions,
-      ),
+      instructions:
+        (await preferenceInstructions(
+          peer.peerId,
+          conn.id,
+          peer.instructions,
+        )) + (grant ? pythonToolInstructions : ""),
       messages: [{ role: "user", content: question }],
       signal,
     },
     32000,
   );
+  const source = grant && requestedPython(reply.text);
+  if (grant && source) {
+    const result = await runGrantedPython(
+      peer.taskId,
+      peer.peerId,
+      grant.id,
+      source,
+      signal,
+    );
+    reply.text = JSON.stringify({ tool: "Python", ...result });
+    if (result.exitCode !== 0) throw new Fault("sandbox_program_failed");
+  }
   await record("consultation_answered", {
     reply: reply.text,
     answeredAt: new Date(),
@@ -168,7 +193,16 @@ export async function chooseColleague(
   const available = availableColleagues(task.agentId);
   const candidates = await db.agent.findMany({
     where: available,
-    select: { id: true, name: true, role: true },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      integrationGrants: {
+        where: { integration: { kind: "python-wasi" } },
+        take: 1,
+        select: { id: true },
+      },
+    },
     orderBy: { id: "asc" },
   });
   if (!candidates.length) return;
@@ -181,7 +215,14 @@ export async function chooseColleague(
         "Choose a colleague only if their role can materially help with the current task. You may work independently.",
         'Return PASS to work alone, or {"peerId":"exact ID from directory","question":"one self-contained question"}. Only the question is sent to the chosen colleague.',
         "Your profile: " + JSON.stringify(task.agent),
-        "Colleague directory: " + JSON.stringify(candidates),
+        "Honor a named colleague when available. Delegate requests for a Python computation to a colleague with Python. Ask them to execute it and return the real result.",
+        "Colleague directory: " +
+          JSON.stringify(
+            candidates.map(({ integrationGrants, ...profile }) => ({
+              ...profile,
+              tools: integrationGrants.length ? ["Python"] : [],
+            })),
+          ),
       ].join("\n"),
     },
     12000,

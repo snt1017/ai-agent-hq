@@ -1,4 +1,12 @@
 services:
+  mongo-test:
+    tmpfs: ["/data/db:size=512m", "/data/configdb:size=64m"]
+    image: mongo:7@sha256:3210401160ca092340cc794e2c26a428032b9b7b17cefc96a7e347d894bb1e02
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand({ping:1}).ok"]
+      interval: 4s
+      timeout: 5s
+      retries: 30
   postgres:
     networks:
       default: { aliases: [db-endpoint] }

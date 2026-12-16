@@ -26,6 +26,11 @@ import {
   appearance,
   saveAppearance,
   registry,
+  integrationSettings,
+  createIntegration,
+  grantIntegration,
+  triggerGrant,
+  type GrantInput,
   connect,
   connections,
   connectionModels,
@@ -87,6 +92,31 @@ class Api {
   }
   @Put("appearance") customize(@Body() body: unknown) {
     return saveAppearance(body);
+  }
+  @Get("integrations") integrationSettings() {
+    return integrationSettings();
+  }
+  @Post("integrations") createIntegration(
+    @Body() b: { kind: string; name: string; config: unknown },
+  ) {
+    return createIntegration(b);
+  }
+  @Delete("integrations/:id") async removeIntegration(@Param("id") id: string) {
+    await db.integration.deleteMany({ where: { id } });
+    return { ok: true };
+  }
+  @Post("integration-grants") grant(@Body() b: GrantInput) {
+    return grantIntegration(b);
+  }
+  @Delete("integration-grants/:id") async revoke(@Param("id") id: string) {
+    await db.integrationGrant.deleteMany({ where: { id } });
+    return { ok: true };
+  }
+  @Post("integration-grants/:id/run") trigger(
+    @Param("id") id: string,
+    @Body() b: { requestId: string },
+  ) {
+    return triggerGrant(id, b.requestId);
   }
   @Get("providers") catalog() {
     return registry.catalog();

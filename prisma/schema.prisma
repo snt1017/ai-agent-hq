@@ -17,6 +17,7 @@ model Connection {
  createdAt DateTime @default(now())
 }
 model Agent {
+ integrationGrants IntegrationGrant[]
  preferences AgentPreference[]
  id String @id @default(uuid())
  name String
@@ -32,6 +33,8 @@ model Agent {
  tasks Task[]
 }
 model Task {
+ pythonExecutions PythonExecution[]
+ usedIntegration Boolean @default(false)
  id String @id @default(uuid())
  requestId String @unique
  prompt String
@@ -109,4 +112,57 @@ model AgentPreference {
  agent Agent @relation(fields:[agentId], references:[id], onDelete:Cascade, onUpdate:NoAction)
  connection Connection @relation(fields:[connectionId], references:[id], onDelete:Cascade, onUpdate:NoAction)
  @@unique([agentId, connectionId, text])
+}
+
+model Integration {
+ id String @id @default(uuid())
+ name String
+ kind String
+ encrypted String
+ grants IntegrationGrant[]
+}
+
+model IntegrationGrant {
+ id String @id @default(uuid())
+ agentId String
+ agent Agent @relation(fields:[agentId], references:[id], onDelete:Cascade)
+ integrationId String
+ integration Integration @relation(fields:[integrationId], references:[id], onDelete:Cascade)
+ objective String
+ intervalMinutes Int
+ nextAt DateTime?
+ createdAt DateTime @default(now())
+ publicReply Boolean @default(false)
+ slackGrantId String?
+ slackGrant IntegrationGrant? @relation("EscalationChannel", fields:[slackGrantId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+ routedGrants IntegrationGrant[] @relation("EscalationChannel")
+ offset Int @default(0)
+ receipts TriageReceipt[]
+ @@unique([agentId,integrationId])
+ @@index([nextAt])
+}
+
+model TriageReceipt {
+ grantId String
+ grant IntegrationGrant @relation(fields:[grantId],references:[id],onDelete:Cascade)
+ issueId String
+ action String
+ state String
+ taskId String
+ createdAt DateTime @default(now())
+ @@id([grantId,issueId])
+}
+
+model PythonExecution {
+ id String @id @default(uuid())
+ taskId String
+ task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
+ agentId String
+ agentName String
+ source String
+ stdout String @default("")
+ stderr String @default("")
+ exitCode Int?
+ error String?
+ @@unique([taskId, agentId])
 }

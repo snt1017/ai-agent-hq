@@ -70,7 +70,10 @@ export class Registry {
     );
   }
 }
-export function validateConfig(provider: Provider, value: unknown): Config {
+export function validateConfig(
+  provider: Pick<Provider, "fields" | "validate">,
+  value: unknown,
+): Config {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Fault("invalid_configuration");
   const config: Config = {};
@@ -182,3 +185,4 @@ export interface AgentRuntime {
 }
 export * from "./appearance";
 export * from "./preferences";
+export * from "./integrations";

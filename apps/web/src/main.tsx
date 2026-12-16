@@ -1,3 +1,4 @@
+import { Integrations } from "./integrations";
 import { Preferences } from "./preferences";
 import React, {
   useCallback,
@@ -407,6 +408,42 @@ function Workspace({
                       <p>{task.consultation.reply ?? t(task.run.state)}</p>
                     </details>
                   )}
+                  {task.pythonExecutions.map((execution) => (
+                    <section
+                      className="python-execution"
+                      key={execution.id}
+                      aria-label={t("pythonEvidence", {
+                        name: execution.agentName,
+                      })}
+                    >
+                      <strong>
+                        {t("pythonEvidence", { name: execution.agentName })}
+                      </strong>
+                      <pre>
+                        <code>{execution.source}</code>
+                      </pre>
+                      {execution.exitCode !== null ? (
+                        <>
+                          <small>
+                            {t("pythonExit", { code: execution.exitCode })}
+                          </small>
+                          <pre aria-label="stdout">{execution.stdout}</pre>
+                          {execution.stderr && (
+                            <pre aria-label="stderr">{execution.stderr}</pre>
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          {t(
+                            execution.error ??
+                              (task.run.state === "running"
+                                ? "running"
+                                : "pythonUnverified"),
+                          )}
+                        </p>
+                      )}
+                    </section>
+                  ))}
                   <p>{task.run.answer || t(task.run.error ?? "noResult")}</p>
                 </article>
               ))
@@ -513,7 +550,9 @@ function Workspace({
         </div>
       </header>
       <main className={tab === "office" ? "content office-page" : "content"}>
-        <section className="body">
+        <section
+          className={tab === "connections" ? "body connections-page" : "body"}
+        >
           <div className="heading">
             <h1>{tab === "office" ? settings.officeTitle : t(tab)}</h1>
             <span className="workspace-live">
@@ -664,16 +703,25 @@ function Workspace({
                 </div>
               )}
               {links.map((c) => (
-                <section className="panel card" key={c.id}>
-                  <Network />
-                  <h2>{c.name}</h2>
-                  <p>{providers.find((p) => p.id === c.provider)?.name}</p>
-                  <Status state={c.verifiedAt ? "verified" : "neverVerified"} />
-                  {c.verifiedModel && <small>{c.verifiedModel}</small>}
+                <section className="panel connection-card" key={c.id}>
+                  <span className="connection-icon">
+                    <Network size={20} />
+                  </span>
+                  <div>
+                    <h2>{c.name}</h2>
+                    <p>{providers.find((p) => p.id === c.provider)?.name}</p>
+                  </div>
+                  <div className="connection-verification">
+                    <Status
+                      state={c.verifiedAt ? "verified" : "neverVerified"}
+                    />
+                    {c.verifiedModel && <small>{c.verifiedModel}</small>}
+                  </div>
                 </section>
               ))}
             </div>
           )}
+          {tab === "connections" && <Integrations agents={agents} />}
           {tab === "activity" && (
             <section className="panel">
               <div className="panelhead">

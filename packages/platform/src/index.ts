@@ -6,3 +6,4 @@ export * from "./tasks";
 export * from "./worker";
 export * from "./appearance";
 export * from "./preferences";
+export * from "./integrations";

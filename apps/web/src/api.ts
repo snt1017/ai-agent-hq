@@ -36,6 +36,15 @@ export type Provider = {
   fields: Field[];
 };
 export type Task = {
+  pythonExecutions: {
+    id: string;
+    agentName: string;
+    source: string;
+    stdout: string;
+    stderr: string;
+    exitCode: number | null;
+    error: string | null;
+  }[];
   id: string;
   agentId: string;
   prompt: string;

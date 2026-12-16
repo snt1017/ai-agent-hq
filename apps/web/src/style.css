@@ -691,3 +691,136 @@ form label {
 .preferences input {
   width: 100%;
 }
+.connections-page {
+  max-width: 1200px;
+}
+.connections-page .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+}
+.connection-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+.connection-icon {
+  padding: 10px;
+  border-radius: 9px;
+  background: #eff3ea;
+}
+.connection-card h2 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+.connection-card p {
+  font-size: 13px;
+  color: #526756;
+}
+.connection-verification {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.integrations {
+  --inset: clamp(14px, 2vw, 22px);
+  margin-top: 20px;
+}
+.integrations .panelhead,
+.integrations > h3,
+.integration-source {
+  padding: 14px var(--inset);
+}
+.integrations .panelhead,
+.integration-source,
+.integration-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.integrations > h3 {
+  border-block: 1px solid #dce3da;
+  background: #f7f8f4;
+  font-size: 18px;
+}
+.integration-source + .integration-source {
+  border-top: 1px solid #e3e6dd;
+}
+.integration-details {
+  flex: 1 1 15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.integration-actions {
+  gap: 8px;
+}
+.integrations .outline:hover {
+  background: #f2f5ed;
+}
+.integrations .destructive {
+  color: #914736;
+}
+.integrations .destructive:hover {
+  background: #fff2ed;
+}
+.integrations > p {
+  margin: 0 var(--inset) 14px;
+}
+@media (max-width: 640px) {
+  .integrations button {
+    min-height: 44px;
+  }
+  .integration-details {
+    flex-basis: 100%;
+  }
+}
+.integrations form {
+  max-width: 42rem;
+  margin: 16px var(--inset);
+  display: grid;
+  gap: 0.75rem;
+}
+.integrations label {
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.integrations input[type="checkbox"] {
+  width: auto;
+  justify-self: start;
+}
+.endpoint-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.65rem 0;
+}
+.integrations form > button {
+  justify-self: start;
+}
+.endpoint-row label {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.integrations fieldset {
+  min-width: 0;
+}
+.python-execution {
+  margin-block: 0.8rem;
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  min-width: 0;
+}
+.python-execution pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 20rem;
+  overflow: auto;
+}

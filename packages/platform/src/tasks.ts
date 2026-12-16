@@ -91,6 +91,17 @@ export const taskView = {
   id: true,
   agentId: true,
   prompt: true,
+  pythonExecutions: {
+    select: {
+      id: true,
+      agentName: true,
+      source: true,
+      stdout: true,
+      stderr: true,
+      exitCode: true,
+      error: true,
+    },
+  },
   createdAt: true,
   consultation: {
     select: {

@@ -48,6 +48,39 @@ try {
     }
   }
   await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("button", { name: "Add integration" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Operations API");
+  await page.getByLabel("API origin").fill("https://api.example.test");
+  await page.getByLabel("Operation name").fill("orders");
+  await page.getByLabel("Path and query").fill("/orders");
+  await page.getByRole("button", { name: "Add endpoint" }).click();
+  await page.getByLabel("Operation name").nth(1).fill("totals");
+  await page.getByLabel("Path and query").nth(1).fill("/totals");
+  await page.getByLabel("Credential header").fill("X-API-Key");
+  await page.getByLabel("Header value").fill("test-secret-browser");
+  await page.getByRole("button", { name: "Save integration" }).click();
+  await expect(page.getByText("Operations API", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await page.getByLabel("Assigned agent").selectOption("atlas");
+  await page
+    .getByLabel("Report or triage instructions")
+    .fill("Weekly order report");
+  await page
+    .locator(".integrations form")
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await expect(page.getByText("Atlas · Operations API")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(page.getByText("Atlas · Operations API")).toBeVisible();
+  const settings = await (
+    await page.request.get(new URL("/api/v1/integrations", page.url()).href)
+  ).text();
+  assert.ok(!settings.includes("test-secret-browser"));
+  await page.getByRole("button", { name: "Revoke access" }).click();
+  await expect(page.getByText("Atlas · Operations API")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole("button", { name: "New connection", exact: true })
     .click();
@@ -381,6 +414,88 @@ try {
       exact: true,
     }),
   ).toBeVisible({ timeout: 30000 });
+  await custom.getByRole("button", { name: "Close", exact: true }).click();
+  await custom
+    .getByRole("button", { name: "Connections", exact: true })
+    .click();
+  const integrations = custom.locator(".integrations");
+  await integrations.getByRole("button", { name: "Add integration" }).click();
+  await integrations.getByLabel("Integration type").selectOption("python-wasi");
+  await integrations.getByLabel("Name", { exact: true }).fill("Local Python");
+  await integrations.getByRole("button", { name: "Save integration" }).click();
+  await integrations
+    .locator(".integration-source")
+    .filter({ hasText: "Local Python" })
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await integrations
+    .getByLabel("Assigned agent")
+    .selectOption({ label: "Sage" });
+  await integrations
+    .locator("form")
+    .getByRole("button", { name: "Grant access" })
+    .click();
+  await expect(integrations.getByText("Sage · Local Python")).toBeVisible();
+  const previousViewport = custom.viewportSize()!;
+  for (const width of [360, 1280, 2048]) {
+    await custom.setViewportSize({ width, height: 800 });
+    const panel = (await integrations.boundingBox())!;
+    const row = integrations
+      .locator(".integration-source")
+      .filter({ hasText: "Sage · Local Python" });
+    const title = (await row.locator("strong").boundingBox())!;
+    const revoke = (await row
+      .getByRole("button", { name: "Revoke access" })
+      .boundingBox())!;
+    assert.ok(title.x - panel.x >= 14);
+    assert.ok(panel.x + panel.width - revoke.x - revoke.width >= 14);
+    assert.ok(
+      title.x + title.width <= revoke.x || title.y + title.height <= revoke.y,
+    );
+    assert.ok(revoke.height >= (width === 360 ? 44 : 32));
+    const card = (await custom
+      .locator(".connection-card")
+      .first()
+      .boundingBox())!;
+    assert.ok(card.width < 500 && card.x >= 0 && card.x + card.width <= width);
+    assert.ok(
+      await custom.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+  }
+  await custom.setViewportSize(previousViewport);
+  await custom.getByRole("button", { name: "The studio", exact: true }).click();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Spoke with Vale)$/ })
+    .click();
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Ask Sage to execute Python for the 47th prime");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  const evidence = custom.getByRole("region", {
+    name: "Python execution · Sage",
+  });
+  await expect(evidence.getByLabel("stdout")).toHaveText("211", {
+    timeout: 30000,
+  });
+  await expect(evidence.locator("code")).toContainText("isqrt");
+  await expect(evidence).toContainText("Exit code 0");
+  await custom.reload();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Spoke with Sage)$/ })
+    .click();
+  await expect(evidence.getByLabel("stdout")).toHaveText("211");
+  await custom.getByRole("button", { name: "Close", exact: true }).click();
+  await custom
+    .getByRole("button", { name: "Connections", exact: true })
+    .click();
+  await integrations
+    .locator(".integration-source")
+    .filter({ hasText: "Sage · Local Python" })
+    .getByRole("button", { name: "Revoke access" })
+    .click();
+  await expect(integrations.getByText("Sage · Local Python")).toHaveCount(0);
   console.log(
     "Browser passed: dynamic connection, real worker, streamed response, reload and verification.",
   );

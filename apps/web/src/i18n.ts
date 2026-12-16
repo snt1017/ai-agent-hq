@@ -1,4 +1,55 @@
 export const en = {
+  "python-wasi": "Python sandbox",
+  pythonEvidence: "Python execution · {{name}}",
+  pythonExit: "Exit code {{code}}",
+  python_access_required:
+    "Grant this agent access to a Python sandbox in Connections.",
+  pythonUnverified: "No execution result was recorded.",
+
+  saved: "Saved",
+  toolIntegrations: "Tool integrations",
+  addIntegration: "Add integration",
+  integrationType: "Integration type",
+  "http-report": "Custom HTTP API",
+  "postgres-report": "PostgreSQL",
+  "mongo-report": "MongoDB",
+  "jira-desk": "Jira Service Management Cloud",
+  "slack-channel": "Slack channel",
+  getEndpoints: "GET endpoints",
+  endpointName: "Operation name",
+  endpointPath: "Path and query",
+  removeEndpoint: "Remove endpoint",
+  addEndpoint: "Add endpoint",
+  saveIntegration: "Save integration",
+  grantAccess: "Grant access",
+  removeIntegration: "Delete integration",
+  removeIntegrationConfirm:
+    "Delete this integration and revoke every agent's access?",
+  accessTo: "Access to {{name}}",
+  assignedAgent: "Assigned agent",
+  chooseAgent: "Choose an agent",
+  automationObjective: "Report or triage instructions",
+  intervalMinutes: "Run every N minutes (0 for on demand)",
+  allowPublicReply: "Allow automatic public Jira questions",
+  slackDestination: "Send escalations to",
+  noDelivery: "Record in the office only",
+  agentAccess: "Agent access",
+  everyMinutes: "Every {{minutes}} min",
+  publicReplyEnabled: "Public replies enabled.",
+  slackEnabled: "Slack routing configured.",
+  runNow: "Run now",
+  revokeAccess: "Revoke access",
+  integrationQueued: "Queued. Open the agent's conversation to see the result.",
+  integration_failed:
+    "The integration request failed. Check its credentials, scope and availability.",
+  integration_denied:
+    "This agent lacks access to the integration or destination.",
+  delivery_uncertain:
+    "Check the external service before repeating this delivery.",
+  invalid_triage_decision: "The model returned an invalid triage decision.",
+  integration_output_limit: "The API response exceeded the configured limit.",
+  grant_exists: "This agent already has access.",
+
   sandbox_unavailable:
     "Sandbox runner unavailable. Check the runner connection and capacity.",
   unknown_approved_program:
