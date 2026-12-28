@@ -46,6 +46,7 @@ This builds an isolated Compose project, checks code and docs, runs provider con
 - [Contributor setup and focused checks](CONTRIBUTING.md)
 - [Instructions for coding agents](AGENTS.md)
 - [Using and extending the 3D office](docs/office.md)
+- [Attach files and download Excel reports and charts](docs/office.md#attach-a-file-and-download-a-report)
 - [Architecture and execution lifecycle](docs/architecture.md)
 - [Add a provider](docs/adding-a-provider.md) · [Add a language](docs/adding-a-language.md)
 - [Operations, backups and external services](docs/operations.md)

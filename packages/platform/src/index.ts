@@ -7,3 +7,4 @@ export * from "./worker";
 export * from "./appearance";
 export * from "./preferences";
 export * from "./integrations";
+export { decideLibrary } from "./library-reviews";

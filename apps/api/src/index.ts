@@ -19,7 +19,7 @@ import {
 } from "@nestjs/common";
 import { WebSocketServer, WebSocket } from "ws";
 import express, { type Request, type Response } from "express";
-import { Fault } from "@ai-hq/core";
+import { Fault, type TaskFileInput } from "@ai-hq/core";
 import {
   db,
   seed,
@@ -30,6 +30,7 @@ import {
   createIntegration,
   grantIntegration,
   triggerGrant,
+  decideLibrary,
   type GrantInput,
   connect,
   connections,
@@ -118,6 +119,12 @@ class Api {
   ) {
     return triggerGrant(id, b.requestId);
   }
+  @Post("python-executions/:id/review") reviewLibrary(
+    @Param("id") id: string,
+    @Body() b: { decision?: unknown },
+  ) {
+    return decideLibrary(id, b?.decision);
+  }
   @Get("providers") catalog() {
     return registry.catalog();
   }
@@ -185,6 +192,7 @@ class Api {
       requestId: string;
       peerId?: string;
       autoConsult?: boolean;
+      files?: TaskFileInput[];
     },
   ) {
     return tasks.assign(
@@ -193,7 +201,33 @@ class Api {
       b.requestId,
       b.peerId,
       b.autoConsult,
+      b.files,
     );
+  }
+  @Get("files/:id") async download(
+    @Param("id") id: string,
+    @Query("preview") preview: string | undefined,
+    @Res() res: Response,
+  ) {
+    const file = await db.taskFile.findUnique({
+      where: { id },
+      select: { name: true, bytes: true, executionId: true },
+    });
+    if (!file) throw new Fault("not_found", 404);
+    res.set({
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+    });
+    res.attachment(file.name);
+    if (
+      preview === "1" &&
+      file.executionId &&
+      /\.(svg|png|jpe?g|webp)$/i.test(file.name)
+    )
+      res.set("Content-Disposition", "inline");
+    res.send(Buffer.from(file.bytes));
   }
   @Post("tasks/:id/cancel") async cancel(@Param("id") id: string) {
     await tasks.cancel(id);
@@ -242,7 +276,7 @@ class Errors implements ExceptionFilter {
 class App {}
 await seed();
 const app = await NestFactory.create(App, { logger: ["warn", "error"] });
-app.use(express.json({ limit: "64kb" }));
+
 app.use(async (req: Request, res: Response, next: () => void) => {
   try {
     if (
@@ -267,6 +301,8 @@ app.use(async (req: Request, res: Response, next: () => void) => {
     res.status(503).json({ code: "unavailable" });
   }
 });
+app.use("/api/v1/tasks", express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "64kb" }));
 app.useGlobalFilters(new Errors());
 app.enableShutdownHooks();
 await app.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");

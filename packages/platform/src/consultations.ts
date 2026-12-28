@@ -8,6 +8,7 @@ import type { Consultation, Prisma } from "@prisma/client";
 import { preferenceInstructions } from "./preferences";
 import { db, event } from "./database";
 import { registry } from "./registry";
+import { inputNames } from "./task-files";
 import { unseal } from "./secrets";
 
 import {
@@ -102,6 +103,8 @@ async function exchange(
     where: { id: peer.connectionId },
   });
   const grant = await pythonGrant(peer.peerId);
+  const attached = await inputNames(peer.taskId);
+  if (attached && !grant) throw new Fault("python_access_required");
   const reply = await collect(
     registry.get(conn.provider),
     {
@@ -112,13 +115,14 @@ async function exchange(
           peer.peerId,
           conn.id,
           peer.instructions,
-        )) + (grant ? pythonToolInstructions : ""),
+        )) + (grant ? pythonToolInstructions + attached : ""),
       messages: [{ role: "user", content: question }],
       signal,
     },
     32000,
   );
   const source = grant && requestedPython(reply.text);
+  if (attached && !source) throw new Fault("file_analysis_unexecuted");
   if (grant && source) {
     const result = await runGrantedPython(
       peer.taskId,
@@ -215,7 +219,7 @@ export async function chooseColleague(
         "Choose a colleague only if their role can materially help with the current task. You may work independently.",
         'Return PASS to work alone, or {"peerId":"exact ID from directory","question":"one self-contained question"}. Only the question is sent to the chosen colleague.',
         "Your profile: " + JSON.stringify(task.agent),
-        "Honor a named colleague when available. Delegate requests for a Python computation to a colleague with Python. Ask them to execute it and return the real result.",
+        "Honor a named colleague when available. Delegate requests for attached-file analysis, downloadable files or a Python computation to a colleague with Python. Ask them to execute it and return the real result.",
         "Colleague directory: " +
           JSON.stringify(
             candidates.map(({ integrationGrants, ...profile }) => ({

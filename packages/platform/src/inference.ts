@@ -7,7 +7,17 @@ import { registry } from "./registry";
 import { executeApproved, executePython, pythonSource } from "./sandbox";
 import { integrationAdapter } from "./integrations";
 import { integrationForTask, executeIntegration } from "./integration-runs";
-import { pythonGrant, runGrantedPython } from "./python-tool";
+import { inputNames } from "./task-files";
+import type { Wheel } from "./python-wheels";
+import {
+  executeStored,
+  libraryInstructions,
+  reportInstructions,
+  requestedPython,
+  pythonToolInstructions,
+  pythonGrant,
+  runGrantedPython,
+} from "./python-tool";
 export async function runTask(runId: string) {
   const run = await db.run.findUniqueOrThrow({
     where: { id: runId },
@@ -45,12 +55,47 @@ export async function runTask(runId: string) {
       .catch(() => stop.abort());
   }, 1500);
   try {
+    const resumed = await db.pythonExecution.findFirst({
+      where: {
+        taskId: run.taskId,
+        libraryReview: { state: "director_approved" },
+      },
+      include: { libraryReview: true },
+    });
+    if (resumed?.libraryReview) {
+      const result = await executeStored(
+        resumed,
+        resumed.libraryReview.grantId,
+        resumed.libraryReview.packages as Wheel[],
+        signal,
+      );
+      const report = JSON.stringify({ tool: "Python", ...result });
+      await db.$transaction(async (tx) => {
+        const state = result.exitCode === 0 ? "completed" : "failed";
+        const changed = await tx.run.updateMany({
+          where: { id: runId, state: "running" },
+          data: {
+            state,
+            error: result.exitCode === 0 ? null : "sandbox_program_failed",
+            answer: report,
+            finishedAt: new Date(),
+          },
+        });
+        if (!changed.count) return;
+        await tx.consultation.updateMany({
+          where: { taskId: run.taskId, peerId: resumed.agentId },
+          data: { reply: report, answeredAt: new Date() },
+        });
+        await event(tx, run.taskId, state);
+      });
+      return;
+    }
     const approved = /^\/run-approved(?:\s|$)/i.test(run.task.prompt);
     const program = run.task.prompt.slice("/run-approved".length).trim();
     if (approved && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(program))
       throw new Fault("unknown_approved_program");
     const execute = /^\/run\s+\S/i.test(run.task.prompt);
-    const permission = execute ? await pythonGrant(run.task.agentId) : null;
+    const permission = await pythonGrant(run.task.agentId);
     if (execute && !permission && !process.env.HQ_SANDBOX_SOCKET)
       throw new Fault(
         process.env.HQ_WASI_SOCKET
@@ -109,15 +154,17 @@ export async function runTask(runId: string) {
           answer,
       };
     }
+    const attached = await inputNames(run.taskId);
     const provider = registry.get(run.provider);
     const input = {
       config: unseal(conn.encrypted),
       model: run.model,
-      instructions: run.instructions,
+      instructions: run.instructions + attached,
       messages,
       signal,
     };
-    const grant = await integrationForTask(run.task, provider, input);
+    const grant =
+      !attached && (await integrationForTask(run.task, provider, input));
     let executionError: string | undefined;
     if (grant) {
       try {
@@ -144,9 +191,17 @@ export async function runTask(runId: string) {
         conn.id,
         run.instructions,
       );
+      if (attached && !decision?.messages.length && !permission)
+        throw new Fault("python_access_required");
+      input.instructions += attached;
       if (execute)
         input.instructions +=
-          "\nGenerate only a standalone Python 3 program for the current /run request. Use the standard library. Print the result. The program runs offline.";
+          "\nGenerate only a standalone Python 3 program for the current /run request. Print the result. The program runs offline." +
+          (permission
+            ? libraryInstructions + reportInstructions
+            : " Use the standard library.");
+      else if (permission && !decision?.messages.length && !approved)
+        input.instructions += pythonToolInstructions;
       for await (const chunk of provider.generate(input)) {
         if ("text" in chunk) {
           answer += chunk.text;
@@ -160,9 +215,16 @@ export async function runTask(runId: string) {
             outputTokens = (decision?.outputTokens ?? 0) + chunk.outputTokens;
         }
       }
-      if (execute) {
+      const generated = execute
+        ? pythonSource(answer)
+        : permission && !decision?.messages.length && !approved
+          ? requestedPython(answer)
+          : undefined;
+      if (attached && !generated && !decision?.messages.length)
+        throw new Fault("file_analysis_unexecuted");
+      if (generated) {
         await flush();
-        const source = pythonSource(answer);
+        const source = generated;
         const result = permission
           ? await runGrantedPython(
               run.taskId,
@@ -210,6 +272,7 @@ export async function runTask(runId: string) {
       await event(tx, run.taskId, "completed");
     });
   } catch (e) {
+    if (e instanceof Fault && e.code === "python_library_pending") return;
     const error = translateFailure(e).code;
     const state = error === "sandbox_unavailable" ? "blocked" : "failed";
     await db.$transaction(async (tx) => {

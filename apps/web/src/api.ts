@@ -36,9 +36,21 @@ export type Provider = {
   fields: Field[];
 };
 export type Task = {
+  files: import("./files").SavedFile[];
   pythonExecutions: {
     id: string;
     agentName: string;
+    libraryReview: {
+      state: string;
+      reason: string;
+      packages: {
+        pin: string;
+        filename: string;
+        sha256: string;
+        advisories?: string[];
+      }[];
+      decidedAt: string | null;
+    } | null;
     source: string;
     stdout: string;
     stderr: string;

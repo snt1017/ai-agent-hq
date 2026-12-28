@@ -33,6 +33,7 @@ model Agent {
  tasks Task[]
 }
 model Task {
+ files TaskFile[]
  pythonExecutions PythonExecution[]
  usedIntegration Boolean @default(false)
  id String @id @default(uuid())
@@ -123,6 +124,7 @@ model Integration {
 }
 
 model IntegrationGrant {
+ directorLibraries Boolean @default(false)
  id String @id @default(uuid())
  agentId String
  agent Agent @relation(fields:[agentId], references:[id], onDelete:Cascade)
@@ -154,6 +156,8 @@ model TriageReceipt {
 }
 
 model PythonExecution {
+ files TaskFile[]
+ libraryReview PythonLibraryReview?
  id String @id @default(uuid())
  taskId String
  task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
@@ -165,4 +169,27 @@ model PythonExecution {
  exitCode Int?
  error String?
  @@unique([taskId, agentId])
+}
+
+model PythonLibraryReview {
+ executionId String @id
+ execution PythonExecution @relation(fields:[executionId], references:[id], onDelete:Cascade)
+ grantId String
+ packages Json
+ state String
+ reason String
+ decidedAt DateTime?
+}
+
+model TaskFile {
+ id String @id @default(uuid())
+ taskId String
+ task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
+ executionId String?
+ execution PythonExecution? @relation(fields:[executionId],references:[id],onDelete:Cascade)
+ name String
+ size Int
+ digest String
+ bytes Bytes
+ @@index([taskId])
 }

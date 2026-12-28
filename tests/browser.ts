@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -432,6 +433,9 @@ try {
     .getByLabel("Assigned agent")
     .selectOption({ label: "Sage" });
   await integrations
+    .getByLabel("Always ask the director about Python libraries")
+    .check();
+  await integrations
     .locator("form")
     .getByRole("button", { name: "Grant access" })
     .click();
@@ -486,6 +490,78 @@ try {
     .getByRole("button", { name: /^Ada (Available|Spoke with Sage)$/ })
     .click();
   await expect(evidence.getByLabel("stdout")).toHaveText("211");
+  const csv = Buffer.from("region,sales\nNorth,317\nSouth,918\n");
+  await custom.getByLabel("Attach files", { exact: true }).setInputFiles([
+    { name: "sales.csv", mimeType: "text/csv", buffer: csv },
+    {
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.alloc(68000, 65),
+    },
+  ]);
+  await custom
+    .getByLabel("Message", { exact: true })
+    .fill("Ask Sage to use the six library");
+  await custom.getByRole("button", { name: "Send message" }).click();
+  await expect(
+    custom.getByRole("button", { name: "Approve and run" }),
+  ).toBeVisible({ timeout: 30000 });
+  await custom.reload();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Blocked|Spoke with Sage)$/i })
+    .click();
+  const review = custom.getByRole("region", { name: "Python library request" });
+  await expect(review).toContainText("six==1.17.0");
+  await review.getByRole("button", { name: "Approve and run" }).click();
+  await expect(
+    custom
+      .locator(".python-execution")
+      .filter({ has: review })
+      .getByLabel("stdout"),
+  ).toHaveText("1.17.0", { timeout: 30000 });
+  await custom.reload();
+  await custom
+    .getByRole("button", { name: /^Ada (Available|Spoke with Sage)$/ })
+    .click();
+  for (const name of ["sales.csv", "summary.xlsx", "chart.svg"]) {
+    const link = custom.getByRole("link", {
+      name: "Download " + name,
+      exact: true,
+    });
+    const [download] = await Promise.all([
+      custom.waitForEvent("download"),
+      link.click(),
+    ]);
+    assert.equal(download.suggestedFilename(), name);
+    const bytes = await readFile((await download.path())!);
+    if (name === "sales.csv") assert.deepEqual(bytes, csv);
+    if (name === "chart.svg") {
+      assert.match(bytes.toString(), /<svg /);
+      assert.match(bytes.toString(), /South/);
+      assert.match(bytes.toString(), /918/);
+    }
+    if (name === "summary.xlsx") {
+      assert.equal(bytes.readUInt32LE(), 0x04034b50);
+      assert.match(bytes.toString(), /xl\/worksheets\/sheet1.xml/);
+      assert.match(bytes.toString(), /<v>918<\/v>/);
+    }
+  }
+  await expect
+    .poll(() =>
+      custom
+        .getByRole("img", { name: "chart.svg" })
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  const guest = await browser.newContext();
+  const fileUrl = await custom
+    .getByRole("link", { name: "Download summary.xlsx" })
+    .getAttribute("href");
+  assert.equal(
+    (await guest.request.get(new URL(fileUrl!, custom.url()).href)).status(),
+    401,
+  );
+  await guest.close();
   await custom.getByRole("button", { name: "Close", exact: true }).click();
   await custom
     .getByRole("button", { name: "Connections", exact: true })
